@@ -403,6 +403,7 @@ export default function Layout({
   onChangeAccent,
   backupStatus = null,
   onExportBackup,
+  suppressBackupBanner = false,
 }) {
   const { t, language, setLanguage } = useI18n()
   const activeItem = navItems.find((item) => item.key === activeTab) || navItems[0]
@@ -411,7 +412,7 @@ export default function Layout({
   const [dismissedChangeAt, setDismissedChangeAt] = useState(null)
 
   const showBackupBanner = Boolean(
-    backupStatus?.hasUnbackedChanges && backupStatus.lastDataChangeAt !== dismissedChangeAt,
+    !suppressBackupBanner && backupStatus?.hasUnbackedChanges && backupStatus.lastDataChangeAt !== dismissedChangeAt,
   )
 
   return (

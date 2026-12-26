@@ -1,4 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import DemoModeBanner from './components/DemoModeBanner'
 import Layout from './components/Layout'
 import { removePlanState, usePlan } from './hooks/usePlan'
 import { useRecords } from './hooks/useRecords'
@@ -11,6 +12,8 @@ import { inspectAssetIntegrity } from './utils/assetIntegrity'
 import { BACKUP_LIMITS, draftNumber } from './utils/planConstraints'
 import { validatePlanDraft } from './utils/planValidation'
 import { validateAndNormalizeBackup } from './utils/backupSchema'
+import { createDemoDataset, hasDemoPlans, stripDemoData } from './utils/demoPlan'
+import { createNewRoundDraft } from './utils/newRoundDraft'
 import { useLocalDate } from './hooks/useLocalDate'
 import { useI18n } from './i18n/index.jsx'
 import { getPathForTab, getTabFromPath } from './utils/navigation'
@@ -23,6 +26,7 @@ import {
 
 export { rebuildPlanState, stateNeedsRebuild }
 
+const CompletionCelebrationHost = lazy(() => import('./components/CompletionCelebrationHost'))
 const Dashboard = lazy(() => import('./components/Dashboard'))
 const Faq = lazy(() => import('./components/Faq'))
 const History = lazy(() => import('./components/History'))
@@ -48,7 +52,7 @@ function ScreenFallback() {
 }
 
 export default function App() {
-  const { t } = useI18n()
+  const { t, language } = useI18n()
   const asOfDate = useLocalDate()
   const { plan, plans, activePlanId, setActivePlan, resetPlan, publishPlanState, assetIntegrity: loadedIntegrity, storageError: planStorageError } = usePlan()
   const { records, replaceRecords, publishRecords, storageError: recordStorageError } = useRecords()
@@ -59,6 +63,14 @@ export default function App() {
   const [backupStatus, setBackupStatus] = useState(() => getBackupStatus())
   const [saveFailure, setSaveFailure] = useState('')
   const [recoveryRequired, setRecoveryRequired] = useState(false)
+  const [pendingPlanDraft, setPendingPlanDraft] = useState(null)
+  const [celebrationPlanId, setCelebrationPlanId] = useState(null)
+  const hasDemo = useMemo(() => hasDemoPlans(plans), [plans])
+  const celebrationPlan = useMemo(
+    () => (celebrationPlanId ? plans.find((item) => item.id === celebrationPlanId) || null : null),
+    [celebrationPlanId, plans],
+  )
+  const consumePendingDraft = useCallback(() => setPendingPlanDraft(null), [])
   const refreshBackupStatus = useCallback(() => {
     setBackupStatus(getBackupStatus())
   }, [])
@@ -180,7 +192,16 @@ export default function App() {
       plan: nextPlan,
       records: [record, ...records],
     }
-    return commitPersistedState(next, 'history')
+    const previousPlanRecordCount = records.filter((item) => item.planId === nextPlan.id).length
+    const totalPeriods = Math.max(1, Number(nextPlan.totalPeriods) || 1)
+    const justCompleted = nextPlan.budgetMode !== 'open-ended'
+      && previousPlanRecordCount < totalPeriods
+      && previousPlanRecordCount + 1 >= totalPeriods
+    const result = commitPersistedState(next, 'history')
+    if (result.ok && justCompleted) {
+      setCelebrationPlanId(nextPlan.id)
+    }
+    return result
   }
 
   const handleDeleteRecord = (recordId) => {
@@ -252,6 +273,51 @@ export default function App() {
     refreshBackupStatus()
   }
 
+  const handleLoadDemo = () => {
+    if (plans.length > 0) return
+    const demo = createDemoDataset({ asOfDate, language })
+    const result = persistPlanSave({ next: demo })
+    if (!result.ok) {
+      setSaveFailure(result.error)
+      setRecoveryRequired(true)
+      return
+    }
+    publishSaved(demo)
+    setSaveFailure('')
+    setRecoveryRequired(false)
+  }
+
+  const handleExitDemo = () => {
+    const stripped = stripDemoData({ plans, records, activePlanId })
+    setCelebrationPlanId(null)
+    if (stripped.plans.length === 0 && stripped.records.length === 0) {
+      clearAll()
+      replaceRecords([])
+      resetPlan()
+      refreshBackupStatus()
+      navigateTo('settings')
+      return
+    }
+    const result = persistPlanSave({ next: stripped })
+    if (!result.ok) {
+      setSaveFailure(result.error)
+      setRecoveryRequired(true)
+      return
+    }
+    publishSaved(stripped)
+    setSaveFailure('')
+    setRecoveryRequired(false)
+    navigateTo('settings')
+  }
+
+  const handleStartNewRound = (sourcePlan) => {
+    const draft = createNewRoundDraft(sourcePlan, { language })
+    if (!draft) return
+    setCelebrationPlanId(null)
+    setPendingPlanDraft(draft)
+    navigateTo('settings')
+  }
+
   return (
     <Layout
       activeTab={activeTab}
@@ -265,7 +331,9 @@ export default function App() {
       onChangeAccent={setAccent}
       backupStatus={backupStatus}
       onExportBackup={handleExportBackup}
+      suppressBackupBanner={hasDemo && plans.every((item) => item?.isDemo)}
     >
+      {hasDemo ? <DemoModeBanner onExitDemo={handleExitDemo} /> : null}
       {(planStorageError || recordStorageError) ? <div role="alert" className="mx-auto mt-4 max-w-7xl rounded-lg border border-red-400/40 bg-red-500/10 px-4 py-3 text-sm text-red-200">保存失败：{planStorageError || recordStorageError}</div> : null}
       {saveFailure && activeTab !== 'settings' ? <div role="alert" className="card p-4">{saveFailure}</div> : null}
       {invalidInitialHoldings ? <p role="alert" className="card p-4">{t('计划结构无效，请从有效备份恢复。')}</p> : null}
@@ -287,10 +355,25 @@ export default function App() {
           onImportBackup={handleImportBackup}
           onClearAllData={handleClearAllData}
           onExportBackup={handleExportBackup}
+          onLoadDemo={handleLoadDemo}
+          onStartNewRound={handleStartNewRound}
+          pendingPlanDraft={pendingPlanDraft}
+          onConsumePendingDraft={consumePendingDraft}
           onNavigate={navigateTo}
           asOfDate={asOfDate}
         />}
       </Suspense>
+      {celebrationPlan ? (
+        <Suspense fallback={null}>
+          <CompletionCelebrationHost
+            plan={celebrationPlan}
+            records={records}
+            asOfDate={asOfDate}
+            onClose={() => setCelebrationPlanId(null)}
+            onStartNewRound={handleStartNewRound}
+          />
+        </Suspense>
+      ) : null}
     </Layout>
   )
 }

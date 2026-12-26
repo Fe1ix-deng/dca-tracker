@@ -1581,6 +1581,194 @@ input[type='range']:focus-visible {
     padding-top: 0.7rem;
   }
 
+  .demo-mode-banner {
+    background: rgb(var(--color-accent-rgb) / 0.1);
+    border-color: rgb(var(--color-accent-rgb) / 0.3);
+    padding: 0.75rem 1rem;
+  }
+
+  .demo-mode-banner-inner {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem 1rem;
+    justify-content: space-between;
+  }
+
+  .demo-mode-exit-btn {
+    font-size: 0.8rem;
+    min-height: 2.2rem;
+    padding: 0.45rem 0.85rem;
+  }
+
+  .completion-banner {
+    background: rgb(var(--color-positive-rgb) / 0.09);
+    border-color: rgb(var(--color-positive-rgb) / 0.3);
+  }
+
+  .completion-banner-layout {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    justify-content: space-between;
+  }
+
+  .completion-banner-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+  }
+
+  .dashboard-overview-heading {
+    align-items: flex-start;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem 1rem;
+    justify-content: space-between;
+  }
+
+  .dashboard-report-trigger {
+    font-size: 0.8rem;
+    min-height: 2.25rem;
+    padding: 0.45rem 0.8rem;
+  }
+
+  .dashboard-calendar-button {
+    font-size: 0.82rem;
+    min-height: 2.4rem;
+    padding: 0.5rem 0.85rem;
+  }
+
+  .milestone-modal-backdrop {
+    align-items: center;
+    background: rgba(2, 4, 8, 0.72);
+    backdrop-filter: blur(8px);
+    display: flex;
+    inset: 0;
+    justify-content: center;
+    overflow-y: auto;
+    padding: 1rem;
+    position: fixed;
+    z-index: 60;
+  }
+
+  .milestone-modal-dialog {
+    background: rgb(var(--color-panel-rgb));
+    display: flex;
+    flex-direction: column;
+    max-height: min(92vh, 52rem);
+    max-width: 52rem;
+    overflow: hidden;
+    width: 100%;
+  }
+
+  .milestone-modal-header {
+    align-items: center;
+    border-bottom: 1px solid rgb(var(--color-line-rgb) / 0.6);
+    display: flex;
+    gap: 0.75rem;
+    justify-content: space-between;
+    padding: 1rem 1.25rem;
+  }
+
+  .milestone-modal-icon {
+    align-items: center;
+    background: rgb(var(--color-accent-rgb) / 0.16);
+    border: 1px solid rgb(var(--color-accent-rgb) / 0.34);
+    border-radius: 0.75rem;
+    color: rgb(var(--color-accent-rgb));
+    display: inline-flex;
+    height: 2.25rem;
+    justify-content: center;
+    width: 2.25rem;
+  }
+
+  .milestone-modal-icon-done {
+    background: rgb(var(--color-positive-rgb) / 0.16);
+    border-color: rgb(var(--color-positive-rgb) / 0.36);
+    color: rgb(var(--color-positive-rgb));
+  }
+
+  .milestone-modal-body {
+    display: grid;
+    gap: 1.25rem;
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+    overflow-y: auto;
+    padding: 1.25rem;
+  }
+
+  .milestone-canvas-stage {
+    align-items: center;
+    background: rgb(var(--color-elevated-rgb) / 0.7);
+    border: 1px solid rgb(var(--color-line-rgb) / 0.55);
+    border-radius: 0.95rem;
+    display: flex;
+    justify-content: center;
+    padding: 0.85rem;
+  }
+
+  .milestone-canvas-preview {
+    border-radius: 0.75rem;
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.28);
+    display: block;
+    height: auto;
+    max-height: 28rem;
+    max-width: 100%;
+    width: auto;
+  }
+
+  .milestone-modal-controls {
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+    justify-content: space-between;
+    min-width: 0;
+  }
+
+  .milestone-toggle-row {
+    align-items: center;
+    display: flex;
+    gap: 0.75rem;
+    justify-content: space-between;
+  }
+
+  .milestone-toggle-divider {
+    border-top: 1px solid rgb(var(--color-line-rgb) / 0.55);
+  }
+
+  .milestone-switch {
+    background: rgb(var(--color-line-rgb) / 0.8);
+    border: 1px solid rgb(var(--color-line-rgb));
+    border-radius: 9999px;
+    cursor: pointer;
+    flex-shrink: 0;
+    height: 1.5rem;
+    padding: 0.125rem;
+    position: relative;
+    transition: background-color 140ms ease, border-color 140ms ease;
+    width: 2.65rem;
+  }
+
+  .milestone-switch-on {
+    background: rgb(var(--color-accent-rgb));
+    border-color: rgb(var(--color-accent-rgb));
+  }
+
+  .milestone-switch-thumb {
+    background: #ffffff;
+    border-radius: 9999px;
+    display: block;
+    height: 1.15rem;
+    transform: translateX(0);
+    transition: transform 140ms ease;
+    width: 1.15rem;
+  }
+
+  .milestone-switch-on .milestone-switch-thumb {
+    transform: translateX(1.15rem);
+  }
+
   .dashboard-action-summary {
     align-self: stretch;
     display: flex;
@@ -2083,6 +2271,41 @@ input[type='range']:focus-visible {
 
     .va-benchmark-value {
       font-size: clamp(0.98rem, 4vw, 1.18rem);
+    }
+
+    .demo-mode-banner-inner,
+    .completion-banner-layout {
+      align-items: stretch;
+      flex-direction: column;
+    }
+
+    .demo-mode-exit-btn,
+    .completion-banner-actions .control-button,
+    .completion-banner-actions .control-button-primary {
+      width: 100%;
+    }
+
+    .milestone-modal-backdrop {
+      align-items: flex-end;
+      padding: 0.5rem;
+    }
+
+    .milestone-modal-dialog {
+      max-height: 92vh;
+    }
+
+    .milestone-modal-header {
+      padding: 0.85rem 1rem;
+    }
+
+    .milestone-modal-body {
+      gap: 0.9rem;
+      grid-template-columns: minmax(0, 1fr);
+      padding: 0.9rem;
+    }
+
+    .milestone-canvas-preview {
+      max-height: 19rem;
     }
 
     .operation-commit-summary,

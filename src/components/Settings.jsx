@@ -144,7 +144,7 @@ function rowForm(source) {
   return { ...normalized, assets: normalized.assets.map(asset => ({ ...asset, draftRowId: createUuid() })) }
 }
 
-export default function Settings({ plan, plans = [], records = [], assetIntegrity, persistenceError, onSavePlan, onNavigate, onClearAllData, onImportBackup, onDeletePlan }) {
+export default function Settings({ plan, plans = [], records = [], assetIntegrity, persistenceError, onSavePlan, onNavigate, onClearAllData, onImportBackup, onDeletePlan, pendingPlanDraft = null, onConsumePendingDraft }) {
   const { t } = useI18n()
   const [form, setForm] = useState(() => rowForm(plan))
   const [hasSubmitted, setHasSubmitted] = useState(false)
@@ -183,6 +183,26 @@ export default function Settings({ plan, plans = [], records = [], assetIntegrit
     setSplitEventDraft(createSplitEventDraft())
     setEstimatedRange(null)
   }, [plan])
+
+  useEffect(() => {
+    if (!pendingPlanDraft) return
+    submissionRef.current += 1
+    pendingRef.current = false
+    setIsSaving(false)
+    setHasSubmitted(false)
+    setSaveError('')
+    setServerErrors([])
+    setAssetErrors([])
+    setFocusRequest(null)
+    setEditingPlanId(null)
+    setForm(rowForm(pendingPlanDraft))
+    setShowAssetForm(false)
+    setShowSplitEvents(false)
+    setAssetDraft(createAssetDraft())
+    setSplitEventDraft(createSplitEventDraft())
+    setEstimatedRange(null)
+    onConsumePendingDraft?.()
+  }, [pendingPlanDraft, onConsumePendingDraft])
 
   const totalWeight = useMemo(
     () => form.assets.reduce((sum, asset) => sum + (Number(asset.weight) || 0), 0),

@@ -1,4 +1,5 @@
-import { ArrowRight, RefreshCcw } from 'lucide-react'
+import { useState } from 'react'
+import { ArrowRight, CalendarPlus, RefreshCcw, Share2, Sparkles } from 'lucide-react'
 import { getDeployableBudget, getRemainingDeployableBudget } from '../utils/budget'
 import { useMarketSnapshot } from '../hooks/useMarketSnapshot'
 import { getLocalDate } from '../utils/executionDate'
@@ -7,13 +8,17 @@ import { canonicalTicker } from '../utils/planConstraints'
 import PriceProvenance from './PriceProvenance'
 import { getQuoteDisplayState } from '../utils/marketSnapshot'
 import { formatScheduleDate, getContributionState } from '../utils/contributionSchedule'
+import { downloadPlanCalendarIcs } from '../utils/calendarIcs'
 import { calculatePortfolioCostBasis } from '../utils/portfolioCost'
 import { calculatePlanXirr } from '../utils/xirr'
 import { calculateVaVsDcaBenchmark } from '../utils/vaBenchmark'
+import { buildReportCardData } from '../utils/reportCardCanvas'
 import { formatPrice } from '../utils/marketPrecision'
 import { formatMoney, formatSignedMoney } from '../utils/money'
 import { useI18n } from '../i18n/index.jsx'
 import FaqSummary from './FaqSummary'
+import MilestoneShareModal from './MilestoneShareModal'
+import PlanCompletionBanner from './PlanCompletionBanner'
 import VaBenchmarkCard from './VaBenchmarkCard'
 
 
@@ -104,11 +109,24 @@ function getXirrDisplay(xirrResult, t) {
   }
 }
 
-export default function Dashboard({ plan, records, onNavigate, asOfDate: providedAsOfDate }) {
+export default function Dashboard({
+  plan,
+  records,
+  onNavigate,
+  onLoadDemo,
+  onStartNewRound,
+  asOfDate: providedAsOfDate,
+}) {
   const { t, language } = useI18n()
   const localDate = useLocalDate()
   const asOfDate = providedAsOfDate || localDate || getLocalDate()
   const {snapshots,holdings,portfolio,refresh:refreshMarketQuotes,requestSummary} = useMarketSnapshot({plan,records,asOfDate})
+  const currentPlanId = plan?.id || ''
+  const [shareModalState, setShareModalState] = useState({ open: false, mode: 'milestone', planId: '' })
+  const [icsFeedbackState, setIcsFeedbackState] = useState({ planId: '', message: '' })
+  const isShareModalOpen = shareModalState.open && shareModalState.planId === currentPlanId
+  const icsFeedback = icsFeedbackState.planId === currentPlanId ? icsFeedbackState.message : ''
+
   if (!plan) {
     return (
       <section className="section-shell">
@@ -116,9 +134,17 @@ export default function Dashboard({ plan, records, onNavigate, asOfDate: provide
           <p className="label">{t('总览')}</p>
           <h2 className="empty-state-title">{t('还没有计划')}</h2>
           <p className="body-copy mx-auto mt-3 max-w-xl">{t('先去设置页创建你的第一份定投计划，总览页会在这里呈现资产表现和预算状态。')}</p>
-          <button type="button" onClick={() => onNavigate('settings')} className="control-button-primary mt-6">
-            {t('创建第一份计划')}
-          </button>
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+            <button type="button" onClick={() => onNavigate('settings')} className="control-button-primary">
+              {t('创建第一份计划')}
+            </button>
+            {onLoadDemo ? (
+              <button type="button" onClick={onLoadDemo} className="control-button">
+                <Sparkles size={15} aria-hidden="true" />
+                {t('加载示例组合体验')}
+              </button>
+            ) : null}
+          </div>
         </div>
         <FaqSummary onNavigate={onNavigate} showCreate />
       </section>
@@ -263,15 +289,60 @@ export default function Dashboard({ plan, records, onNavigate, asOfDate: provide
     },
   ]
 
+  const isPlanCompleted = contributionState.status === 'completed'
+  const reportCardData = buildReportCardData({
+    plan,
+    records: planRecords,
+    marketValue,
+    valuationComplete,
+    costBasis,
+    hasKnownCost,
+    xirrResult,
+    vaBenchmark,
+    contributionState,
+    asOfDate,
+  })
+
+  const handleExportCalendar = () => {
+    const result = downloadPlanCalendarIcs({
+      plan,
+      records: planRecords,
+      today: asOfDate,
+      nextDate: contributionState.nextDate,
+      language,
+    })
+    if (result?.ok) {
+      setIcsFeedbackState({ planId: currentPlanId, message: t('已导出日历 (.ics)') })
+    }
+  }
+
   return (
     <section className="section-shell">
+      {isPlanCompleted ? (
+        <PlanCompletionBanner
+          totalPeriods={totalPeriods}
+          onOpenReportCard={() => setShareModalState({ open: true, mode: 'completion', planId: currentPlanId })}
+          onStartNewRound={onStartNewRound ? () => onStartNewRound(plan) : undefined}
+        />
+      ) : null}
+
       <header className="card dashboard-overview-card p-5">
         <div className="dashboard-overview-layout">
           <div className="dashboard-overview-main">
-            <div className="min-w-0">
-              <p className="label">{t('总览')}</p>
-              <h2 className="mt-3 text-[1.55rem] font-semibold tracking-[-0.035em] text-white">{plan.name || t('当前计划')}</h2>
-              <p className="body-copy mt-2">{strategyLabel} · {frequencyLabel}</p>
+            <div className="dashboard-overview-heading">
+              <div className="min-w-0">
+                <p className="label">{t('总览')}</p>
+                <h2 className="mt-3 text-[1.55rem] font-semibold tracking-[-0.035em] text-white">{plan.name || t('当前计划')}</h2>
+                <p className="body-copy mt-2">{strategyLabel} · {frequencyLabel}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShareModalState({ open: true, mode: isPlanCompleted ? 'completion' : 'milestone', planId: currentPlanId })}
+                className="control-button dashboard-report-trigger shrink-0"
+              >
+                <Share2 size={14} aria-hidden="true" />
+                <span>{t('生成战报卡片')}</span>
+              </button>
             </div>
 
             <div role="region" aria-label={t('组合估值')} className="dashboard-snapshot-grid mt-5">
@@ -310,9 +381,23 @@ export default function Dashboard({ plan, records, onNavigate, asOfDate: provide
               {contributionState.status === 'overdue' ? <p className="mt-3 text-sm text-warning">{t('下一期已逾期，请核对是否尚未记录。')}</p> : null}
             </div>
 
-            {contributionState.status !== 'completed' && contributionState.status !== 'limited' ? <button type="button" onClick={() => onNavigate('operation')} className="control-button-primary dashboard-action-button w-full">
-              {t('进入本期操作')} <ArrowRight size={16} />
-            </button> : null}
+            {contributionState.status !== 'completed' && contributionState.status !== 'limited' ? (
+              <div className="flex flex-col gap-2">
+                <button type="button" onClick={() => onNavigate('operation')} className="control-button-primary dashboard-action-button w-full">
+                  {t('进入本期操作')} <ArrowRight size={16} />
+                </button>
+                {contributionState.nextDate ? (
+                  <button
+                    type="button"
+                    onClick={handleExportCalendar}
+                    className="control-button dashboard-calendar-button w-full"
+                  >
+                    <CalendarPlus size={15} aria-hidden="true" />
+                    <span>{icsFeedback || t('加入日历 (.ics)')}</span>
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
           </aside>
         </div>
       </header>
@@ -425,6 +510,17 @@ export default function Dashboard({ plan, records, onNavigate, asOfDate: provide
         </div>
         </article>
       <FaqSummary onNavigate={onNavigate} />
+      {isShareModalOpen ? (
+        <MilestoneShareModal
+          isOpen
+          mode={shareModalState.mode}
+          plan={plan}
+          reportData={reportCardData}
+          asOfDate={asOfDate}
+          onClose={() => setShareModalState((current) => ({ ...current, open: false }))}
+          onStartNewRound={onStartNewRound}
+        />
+      ) : null}
     </section>
   )
 }
