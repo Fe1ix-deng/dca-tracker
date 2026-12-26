@@ -105,16 +105,71 @@ describe('dashboard execution continuity', () => {
 })
 
 describe('dashboard metric rendering', () => {
-  it('renders the four approved fixed-budget metrics without chart headings', () => {
+  it('renders the approved fixed-budget metrics including XIRR without chart headings', () => {
     const markup = renderDashboard([createRecord(1)])
 
     expect(markup).toContain('当前总市值')
     expect(markup).toContain('浮动盈亏')
+    expect(markup).toContain('年化收益率 (XIRR)')
+    expect(markup).toContain('满 30 天且至少 2 期后显示。')
     expect(markup).toContain('执行进度')
     expect(markup).toContain('剩余可投')
     expect(markup).not.toContain('累计总投入')
     expect(markup).not.toContain('资产表现')
     expect(markup).not.toContain('投入节奏')
+    expect(markup).not.toContain('VA vs 等额 DCA 对照')
+  })
+
+  it('renders XIRR and VA vs equal DCA comparison card for eligible VA plans', () => {
+    const vaPlan = {
+      ...plan,
+      id: 'plan-va',
+      strategy: 'VA',
+      createdAt: '2025-01-01T00:00:00.000Z',
+      assets: [{ ticker: 'SCHB', weight: 1, initialShares: 0, currentShares: 50 }],
+    }
+    const vaRecords = [
+      {
+        planId: 'plan-va',
+        periodIndex: 0,
+        tag: 'normal',
+        date: '2025-01-01',
+        totalActualAmount: 1000,
+        cumulativeInvested: 1000,
+        assets: [{ ticker: 'SCHB', price: 100, actualShares: 10, actualAmount: 1000 }],
+      },
+      {
+        planId: 'plan-va',
+        periodIndex: 1,
+        tag: 'normal',
+        date: '2025-02-01',
+        totalActualAmount: 2400,
+        cumulativeInvested: 3400,
+        assets: [{ ticker: 'SCHB', price: 60, actualShares: 40, actualAmount: 2400 }],
+      },
+      {
+        planId: 'plan-va',
+        periodIndex: 2,
+        tag: 'normal',
+        date: '2025-06-01',
+        totalActualAmount: 0,
+        cumulativeInvested: 3400,
+        assets: [{ ticker: 'SCHB', price: 100, actualShares: 0, actualAmount: 0 }],
+      },
+    ]
+
+    const markup = renderToStaticMarkup(createElement(Dashboard, {
+      plan: vaPlan,
+      records: vaRecords,
+      onNavigate: () => {},
+      asOfDate: '2025-06-01',
+    }))
+
+    expect(markup).toContain('年化收益率 (XIRR)')
+    expect(markup).toContain('按实际现金流日期年化。')
+    expect(markup).toContain('VA vs 等额 DCA 对照')
+    expect(markup).toContain('VA 跑赢')
+    expect(markup).toContain('假设将累计投入按期等额买入同标的测算')
   })
 
   it('renders current holding shares for each ticker in the allocation table', () => {

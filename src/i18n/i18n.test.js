@@ -40,6 +40,15 @@ describe('i18n', () => {
       '标的',
       '保存前检查',
       'Personal Console',
+      '年化收益率 (XIRR)',
+      '满 30 天且至少 2 期后显示。',
+      'VA vs 等额 DCA 对照',
+      '当前 VA 策略',
+      '同期等额 DCA 模拟',
+      '超额表现',
+      'VA 跑赢',
+      'VA 暂落后',
+      '两者持平',
     ]
 
     keys.forEach((key) => {

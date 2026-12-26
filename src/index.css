@@ -1500,8 +1500,85 @@ input[type='range']:focus-visible {
   .dashboard-snapshot-grid {
     display: grid;
     gap: 0.75rem;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(6, minmax(0, 1fr));
     min-height: 0;
+  }
+
+  .dashboard-metric-card {
+    grid-column: span 2;
+  }
+
+  .dashboard-metric-card-wide {
+    grid-column: span 3;
+  }
+
+  .va-benchmark-header {
+    align-items: baseline;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 0.75rem;
+    justify-content: space-between;
+  }
+
+  .va-benchmark-meta {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .va-benchmark-badge {
+    align-items: center;
+    border: 1px solid transparent;
+    border-radius: 9999px;
+    display: inline-flex;
+    font-size: 0.7rem;
+    font-weight: 600;
+    line-height: 1;
+    padding: 0.3rem 0.6rem;
+    white-space: nowrap;
+  }
+
+  .va-benchmark-badge-positive {
+    background: rgb(var(--color-positive-rgb) / 0.14);
+    border-color: rgb(var(--color-positive-rgb) / 0.3);
+    color: rgb(var(--color-positive-rgb));
+  }
+
+  .va-benchmark-badge-negative {
+    background: rgb(var(--color-negative-rgb) / 0.14);
+    border-color: rgb(var(--color-negative-rgb) / 0.3);
+    color: rgb(var(--color-negative-rgb));
+  }
+
+  .va-benchmark-badge-neutral {
+    background: rgb(var(--color-line-rgb) / 0.08);
+    border-color: rgb(var(--color-line-rgb) / 0.18);
+    color: rgb(var(--color-text-soft-rgb));
+  }
+
+  .va-benchmark-grid {
+    display: grid;
+    gap: 0.65rem;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .va-benchmark-tile {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-width: 0;
+  }
+
+  .va-benchmark-value {
+    font-size: clamp(1.1rem, 1.35vw, 1.4rem);
+    font-weight: 650;
+    line-height: 1.12;
+  }
+
+  .va-benchmark-footer {
+    border-top: 1px solid rgb(var(--color-line-rgb) / 0.07);
+    padding-top: 0.7rem;
   }
 
   .dashboard-action-summary {
@@ -1910,9 +1987,41 @@ input[type='range']:focus-visible {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
-    .dashboard-metric-card {
+    .dashboard-metric-card,
+    .dashboard-metric-card-wide {
+      grid-column: auto;
       justify-content: flex-start;
       min-height: 0;
+    }
+
+    .dashboard-metric-card-xirr {
+      grid-column: 1 / -1;
+    }
+
+    .dashboard-metric-card-xirr .dashboard-metric-inner {
+      align-items: center;
+      column-gap: 0.75rem;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-rows: auto auto;
+    }
+
+    .dashboard-metric-card-xirr .mini-kicker {
+      grid-column: 1;
+      grid-row: 1;
+    }
+
+    .dashboard-metric-card-xirr .dashboard-tile-value {
+      grid-column: 2;
+      grid-row: 1 / span 2;
+      margin-top: 0;
+      text-align: right;
+    }
+
+    .dashboard-metric-card-xirr .dashboard-metric-detail {
+      grid-column: 1;
+      grid-row: 2;
+      margin-top: 0.25rem;
     }
 
     .operation-input-grid {
@@ -1937,6 +2046,45 @@ input[type='range']:focus-visible {
   }
 
   @media (max-width: 640px) {
+    .va-benchmark-grid {
+      gap: 0.55rem;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .va-benchmark-tile-excess {
+      grid-column: 1 / -1;
+    }
+
+    .va-benchmark-excess-inner {
+      align-items: center;
+      column-gap: 0.75rem;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-rows: auto auto;
+    }
+
+    .va-benchmark-excess-inner .mini-kicker {
+      grid-column: 1;
+      grid-row: 1;
+    }
+
+    .va-benchmark-excess-inner .va-benchmark-value {
+      grid-column: 2;
+      grid-row: 1 / span 2;
+      margin-top: 0;
+      text-align: right;
+    }
+
+    .va-benchmark-excess-inner .va-benchmark-excess-detail {
+      grid-column: 1;
+      grid-row: 2;
+      margin-top: 0.25rem;
+    }
+
+    .va-benchmark-value {
+      font-size: clamp(0.98rem, 4vw, 1.18rem);
+    }
+
     .operation-commit-summary,
     .operation-commit-summary-open {
       grid-template-columns: minmax(0, 1fr);

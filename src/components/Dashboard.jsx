@@ -8,10 +8,13 @@ import PriceProvenance from './PriceProvenance'
 import { getQuoteDisplayState } from '../utils/marketSnapshot'
 import { formatScheduleDate, getContributionState } from '../utils/contributionSchedule'
 import { calculatePortfolioCostBasis } from '../utils/portfolioCost'
+import { calculatePlanXirr } from '../utils/xirr'
+import { calculateVaVsDcaBenchmark } from '../utils/vaBenchmark'
 import { formatPrice } from '../utils/marketPrecision'
 import { formatMoney, formatSignedMoney } from '../utils/money'
 import { useI18n } from '../i18n/index.jsx'
 import FaqSummary from './FaqSummary'
+import VaBenchmarkCard from './VaBenchmarkCard'
 
 
 function formatShares(value) {
@@ -53,16 +56,52 @@ function getGapToneClass(value) {
   return 'allocation-gap-neutral'
 }
 
-function MetricCard({ label, value, detail, tone = 'text-white' }) {
+function MetricCard({ label, value, detail, tone = 'text-white', className = '' }) {
   return (
-    <article className="subtle-panel dashboard-metric-card p-3 sm:p-4 lg:p-5">
-      <div className="min-w-0">
+    <article className={`subtle-panel dashboard-metric-card p-3 sm:p-4 lg:p-5 ${className}`.trim()}>
+      <div className="dashboard-metric-inner min-w-0">
         <p className="mini-kicker">{label}</p>
         <p className={`mt-2 sm:mt-3.5 data-value dashboard-tile-value ${tone}`}>{value}</p>
-        {detail ? <p className="mt-1.5 text-[11px] leading-4 text-muted-foreground sm:mt-2 sm:text-xs">{detail}</p> : null}
+        {detail ? <p className="dashboard-metric-detail mt-1.5 text-[11px] leading-4 text-muted-foreground sm:mt-2 sm:text-xs">{detail}</p> : null}
       </div>
     </article>
   )
+}
+
+function getXirrDisplay(xirrResult, t) {
+  if (xirrResult.status === 'ok') {
+    return {
+      value: formatPercent(xirrResult.annualizedPct),
+      detail: t('按实际现金流日期年化。'),
+      tone: xirrResult.rate >= 0 ? 'text-positive' : 'text-negative',
+    }
+  }
+  if (xirrResult.status === 'insufficient_period') {
+    return {
+      value: '—',
+      detail: t('满 30 天且至少 2 期后显示。'),
+      tone: 'text-muted-foreground',
+    }
+  }
+  if (xirrResult.status === 'incomplete_valuation') {
+    return {
+      value: '—',
+      detail: t('估值不完整，暂不计算。'),
+      tone: 'text-muted-foreground',
+    }
+  }
+  if (xirrResult.status === 'out_of_range' || xirrResult.status === 'unconverged') {
+    return {
+      value: '—',
+      detail: t('现金流波动过大，暂不展示。'),
+      tone: 'text-muted-foreground',
+    }
+  }
+  return {
+    value: '—',
+    detail: t('暂无可用现金流。'),
+    tone: 'text-muted-foreground',
+  }
 }
 
 export default function Dashboard({ plan, records, onNavigate, asOfDate: providedAsOfDate }) {
@@ -126,6 +165,22 @@ export default function Dashboard({ plan, records, onNavigate, asOfDate: provide
   const { costBasis, hasKnownCost } = calculatePortfolioCostBasis(plan.assets.map(asset=>{const holding=holdings[canonicalTicker(asset.ticker)];return holding?.reliable?{...asset,currentShares:holding.shares,initialShares:holding.initialShares,initialAverageCost:holding.initialAverageCost}:asset}), planRecords)
   const floatingProfit = hasKnownCost && valuationComplete ? marketValue - costBasis : null
   const floatingProfitPct = hasKnownCost && valuationComplete && costBasis > 0 ? (floatingProfit / costBasis) * 100 : null
+  const xirrResult = calculatePlanXirr({
+    plan,
+    records: planRecords,
+    marketValue,
+    valuationComplete,
+    asOfDate,
+    holdings,
+    snapshots,
+  })
+  const xirrDisplay = getXirrDisplay(xirrResult, t)
+  const vaBenchmark = calculateVaVsDcaBenchmark({
+    plan,
+    records: planRecords,
+    snapshots,
+    asOfDate,
+  })
   const totalInvested = Number(latestRecord.cumulativeInvested) || 0
   const totalBudget = Number(plan.totalBudget) || 0
   const deployableBudget = getDeployableBudget(plan)
@@ -187,15 +242,24 @@ export default function Dashboard({ plan, records, onNavigate, asOfDate: provide
       tone: hasKnownCost ? floatingProfit >= 0 ? 'text-positive' : 'text-negative' : 'text-muted-foreground',
     },
     {
+      label: t('年化收益率 (XIRR)'),
+      value: xirrDisplay.value,
+      detail: xirrDisplay.detail,
+      tone: xirrDisplay.tone,
+      className: 'dashboard-metric-card-xirr',
+    },
+    {
       label: t('执行进度'),
       value: isOpenEnded ? t('第 {period} 期', { period: completedPeriods }) : `${completedPeriods}/${totalPeriods} ${t('期')}`,
       tone: 'text-white',
+      className: 'dashboard-metric-card-wide',
     },
     {
       label: isOpenEnded ? t('最近投入') : t('剩余可投'),
       value: isOpenEnded ? formatMoney(latestPeriodAmount, plan) : formatMoney(remainingBudget, plan),
       detail: isOpenEnded ? null : t('保留底仓 {amount}。', { amount: formatMoney(reserveFloor, plan) }),
       tone: 'text-white',
+      className: 'dashboard-metric-card-wide',
     },
   ]
 
@@ -218,6 +282,7 @@ export default function Dashboard({ plan, records, onNavigate, asOfDate: provide
                   value={metric.value}
                   detail={metric.detail}
                   tone={metric.tone}
+                  className={metric.className}
                 />
               ))}
             </div>
@@ -290,6 +355,8 @@ export default function Dashboard({ plan, records, onNavigate, asOfDate: provide
           </div>
         </div>
       </article>
+
+      <VaBenchmarkCard benchmark={vaBenchmark} plan={plan} />
 
       <article className="chart-card min-w-0">
         <div className="flex flex-wrap items-start justify-between gap-4">
