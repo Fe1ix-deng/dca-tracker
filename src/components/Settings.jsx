@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { ChevronDown, ChevronUp, Plus, Save, Sparkles, Trash2 } from 'lucide-react'
 import { estimateTargetYield } from '../utils/yieldEstimator'
 import { normalizeDate, normalizeSplitEvents, parseSplitRatio } from '../utils/stockSplits'
-import { formatMoney } from '../utils/money'
+import { formatMoney, getCurrency } from '../utils/money'
 import BackupImportButton from './BackupImportButton'
 import { useI18n } from '../i18n/index.jsx'
 import { createUuid } from '../utils/ids'
@@ -189,6 +189,9 @@ export default function Settings({ plan, plans = [], records = [], assetIntegrit
   )
 
   const isOpenEnded = form.budgetMode === 'open-ended'
+  const isCnyCurrency = getCurrency(form) === 'CNY'
+  const totalBudgetLabel = t(isCnyCurrency ? '总预算（人民币）' : '总预算（美元）')
+  const periodicTargetLabel = t(isCnyCurrency ? '每期计划投入金额（人民币）' : '每期计划投入金额（美元）')
   const totalBudgetValue = Number(form.totalBudget) || 0
   const reserveRatioValue = clampReserveRatio(form.reserveRatio)
   const reservedCash = totalBudgetValue * reserveRatioValue
@@ -208,7 +211,7 @@ export default function Settings({ plan, plans = [], records = [], assetIntegrit
   useEffect(() => { if (focusRequest) focusField(focusRequest.field) }, [focusRequest])
   const requestFocus = field => setFocusRequest({ field, tick: Date.now() })
   const fieldProps = field => ({
-    'data-field': field, id: 'plan-' + field, 'aria-label': ({name:t('名称'),totalBudget:t('总预算（美元）'),totalPeriods:t('总期数'),periodicTarget:t('每期计划投入金额（美元）'),market:t('市场'),frequency:t('定投频率')})[field],
+    'data-field': field, id: 'plan-' + field, 'aria-label': ({name:t('名称'),totalBudget:totalBudgetLabel,totalPeriods:t('总期数'),periodicTarget:periodicTargetLabel,market:t('市场'),frequency:t('定投频率')})[field],
     'aria-invalid': errors.some(error => error.field === field) || undefined,
     'aria-describedby': errors.some(error => error.field === field) ? 'error-' + field : undefined,
   })
@@ -496,7 +499,7 @@ export default function Settings({ plan, plans = [], records = [], assetIntegrit
               <p className="mini-kicker">{t('长期执行预算')}</p>
               <div className="mt-4 grid gap-4 md:grid-cols-[minmax(0,1fr)_220px] md:items-end">
                 <label className="space-y-2">
-                  <span className="text-sm text-muted-foreground">{t('每期计划投入金额（美元）')}</span>
+                  <span className="text-sm text-muted-foreground">{periodicTargetLabel}</span>
                   <input
                     type="text"
                     inputMode="decimal"
@@ -507,7 +510,7 @@ export default function Settings({ plan, plans = [], records = [], assetIntegrit
                 {nearbyError('periodicTarget')}</label>
                 <div className="surface-stat">
                   <p className="mini-kicker">{t('当前目标')}</p>
-                  <p className="mt-3 data-value text-xl">{formatMoney(form.periodicTarget, plan)}</p>
+                  <p className="mt-3 data-value text-xl">{formatMoney(form.periodicTarget, form)}</p>
                   <p className="mt-2 text-xs text-muted-foreground">{t('仅用于建议，不做硬性限制')}</p>
                   {draftNumber(form.periodicTarget) === 0 ? <p className="mt-2 text-xs text-muted-foreground">{t('本期目标投入为 0，可自行决定实际投入。')}</p> : null}
                 </div>
@@ -518,7 +521,7 @@ export default function Settings({ plan, plans = [], records = [], assetIntegrit
               <p className="mini-kicker">{t('预算与周期')}</p>
               <div className="mt-4 grid gap-4 lg:grid-cols-2">
                 <label className="space-y-2">
-                  <span className="text-sm text-muted-foreground">{t('总预算（美元）')}</span>
+                  <span className="text-sm text-muted-foreground">{totalBudgetLabel}</span>
                   <input
                     type="text"
                     inputMode="decimal"
@@ -562,11 +565,11 @@ export default function Settings({ plan, plans = [], records = [], assetIntegrit
                 <div className="mt-4 grid gap-3 md:grid-cols-2">
                   <div className="surface-stat">
                     <p className="mini-kicker">{t('保留现金')}</p>
-                    <p className="mt-3 data-value text-lg">{formatMoney(reservedCash, plan)}</p>
+                    <p className="mt-3 data-value text-lg">{formatMoney(reservedCash, form)}</p>
                   </div>
                   <div className="surface-stat">
                     <p className="mini-kicker">{t('可投资金')}</p>
-                    <p className="mt-3 data-value text-lg">{formatMoney(deployableCash, plan)}</p>
+                    <p className="mt-3 data-value text-lg">{formatMoney(deployableCash, form)}</p>
                   </div>
                 </div>
               </div>
@@ -941,21 +944,21 @@ export default function Settings({ plan, plans = [], records = [], assetIntegrit
               {isOpenEnded ? (
                 <div className="subtle-row">
                   <span>{t('每期目标')}</span>
-                  <span className="data-subtle">{formatMoney(form.periodicTarget, plan)}</span>
+                  <span className="data-subtle">{formatMoney(form.periodicTarget, form)}</span>
                 </div>
               ) : (
                 <>
                   <div className="subtle-row">
                     <span>{t('总预算')}</span>
-                    <span className="data-subtle">{formatMoney(form.totalBudget, plan)}</span>
+                    <span className="data-subtle">{formatMoney(form.totalBudget, form)}</span>
                   </div>
                   <div className="subtle-row">
                     <span>{t('可投资金')}</span>
-                    <span className="data-subtle">{formatMoney(deployableCash, plan)}</span>
+                    <span className="data-subtle">{formatMoney(deployableCash, form)}</span>
                   </div>
                   <div className="subtle-row">
                     <span>{t('保留现金')}</span>
-                    <span className="data-subtle">{formatMoney(reservedCash, plan)}</span>
+                    <span className="data-subtle">{formatMoney(reservedCash, form)}</span>
                   </div>
                 </>
               )}

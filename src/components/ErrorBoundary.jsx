@@ -1,6 +1,6 @@
 import { Component } from 'react'
 import { rescueRawBackup } from '../utils/backup'
-import { LANGUAGE_STORAGE_KEY, translate } from '../i18n/index.jsx'
+import { readStoredLanguage, translate } from '../i18n/index.jsx'
 
 export default class ErrorBoundary extends Component {
   constructor(props) {
@@ -41,7 +41,7 @@ export default class ErrorBoundary extends Component {
     }
 
     const { rescueState } = this.state
-    const language = typeof window === 'undefined' ? 'zh-CN' : window.localStorage.getItem(LANGUAGE_STORAGE_KEY)
+    const language = readStoredLanguage()
     const t = (source, params) => translate(language, source, params)
 
     return (

@@ -37,6 +37,7 @@ describe('quotes API', () => {
       process.env.VITE_TWELVE_DATA_KEY = originalLegacyApiKey
     }
     clearQuoteCache()
+    vi.useRealTimers()
     vi.restoreAllMocks()
   })
 
@@ -100,6 +101,52 @@ describe('quotes API', () => {
 
     expect(response.statusCode).toBe(503)
     expect(fetchSpy).not.toHaveBeenCalled()
+  })
+
+  it('passes AbortSignal to fetch, aborts on timeout, and leaves no dangling timers', async () => {
+    vi.useFakeTimers()
+    process.env.TWELVE_DATA_API_KEY = 'test-key'
+    let capturedSignal
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation((_url, options) => {
+      capturedSignal = options?.signal
+      return new Promise((_resolve, reject) => {
+        capturedSignal?.addEventListener('abort', () => {
+          const error = new Error('The operation was aborted')
+          error.name = 'AbortError'
+          reject(error)
+        })
+      })
+    })
+    const response = createResponse()
+    const pending = handler({ method: 'GET', query: { symbols: 'QLD' } }, response)
+
+    expect(fetchSpy).toHaveBeenCalledTimes(1)
+    expect(capturedSignal).toBeInstanceOf(AbortSignal)
+    expect(capturedSignal.aborted).toBe(false)
+
+    await vi.advanceTimersByTimeAsync(5000)
+    await pending
+
+    expect(capturedSignal.aborted).toBe(true)
+    expect(response.statusCode).toBe(502)
+    expect(response.body).toEqual({ error: '行情服务暂时不可用。' })
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('clears timeout timer when provider responds before deadline', async () => {
+    vi.useFakeTimers()
+    process.env.TWELVE_DATA_API_KEY = 'test-key'
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+      ok: true,
+      json: async () => ({ price: '123.45' }),
+    })
+    const response = createResponse()
+
+    await handler({ method: 'GET', query: { symbols: 'QLD' } }, response)
+
+    expect(response.statusCode).toBe(200)
+    expect(response.body.quotes).toEqual({ QLD: { price: 123.45 } })
+    expect(vi.getTimerCount()).toBe(0)
   })
 })
 

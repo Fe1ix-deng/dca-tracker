@@ -7,6 +7,24 @@ export function normalizeLanguage(value) {
   return value === 'en-US' ? 'en-US' : 'zh-CN'
 }
 
+export function readStoredLanguage() {
+  if (typeof window === 'undefined') return 'zh-CN'
+  try {
+    return normalizeLanguage(window.localStorage.getItem(LANGUAGE_STORAGE_KEY))
+  } catch {
+    return 'zh-CN'
+  }
+}
+
+function writeStoredLanguage(language) {
+  if (typeof window === 'undefined') return
+  try {
+    window.localStorage.setItem(LANGUAGE_STORAGE_KEY, language)
+  } catch {
+    // Ignore storage access errors and keep the in-memory language state.
+  }
+}
+
 export function translate(language, source, params = {}) {
   const normalized = normalizeLanguage(language)
   const template = normalized === 'en-US' ? englishTranslations[source] ?? source : source
@@ -16,15 +34,12 @@ export function translate(language, source, params = {}) {
 const I18nContext = createContext(null)
 
 export function I18nProvider({ children }) {
-  const [language, setLanguageState] = useState(() => {
-    if (typeof window === 'undefined') return 'zh-CN'
-    return normalizeLanguage(window.localStorage.getItem(LANGUAGE_STORAGE_KEY))
-  })
+  const [language, setLanguageState] = useState(() => readStoredLanguage())
 
   const setLanguage = (nextLanguage) => setLanguageState(normalizeLanguage(nextLanguage))
 
   useEffect(() => {
-    window.localStorage.setItem(LANGUAGE_STORAGE_KEY, language)
+    writeStoredLanguage(language)
     document.documentElement.lang = language
   }, [language])
 

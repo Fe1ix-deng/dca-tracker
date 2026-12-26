@@ -134,7 +134,7 @@ function buildRecordWithAssets(record, assets, overrides = {}) {
   }
 }
 
-export default function History({ plan, records, onDeleteRecord, onEditRecord, onImportBackup, onExportBackup }) {
+export default function History({ plan, records, onDeleteRecord, onEditRecord, onImportBackup, onExportBackup, onNavigate }) {
   const { t } = useI18n()
   const [activeFilter, setActiveFilter] = useState('all')
   const [expandedId, setExpandedId] = useState('')
@@ -362,7 +362,7 @@ export default function History({ plan, records, onDeleteRecord, onEditRecord, o
                       <h3 className="text-[1.02rem] font-semibold tracking-[-0.02em] text-white">{t('第 {period} 期', { period: record.periodIndex + 1 })}</h3>
                       <span className="data-subtle text-sm">{formatDate(record.date)}</span>
                       <span className={getTagClass(record.tag)}>
-                        {getFilterLabel(record.tag)}
+                        {getFilterLabel(record.tag, t)}
                       </span>
                     </div>
 

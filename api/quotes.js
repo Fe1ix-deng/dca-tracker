@@ -23,10 +23,22 @@ function parsePrice(value) {
 
 async function fetchProviderQuote(symbol, apiKey) {
   const controller = new AbortController()
-  const timeout = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS)
+  let timedOut = false
+  const timeout = setTimeout(() => {
+    timedOut = true
+    controller.abort()
+  }, FETCH_TIMEOUT_MS)
   try {
     const url = `${TWELVE_DATA_URL}?symbol=${encodeURIComponent(symbol)}&apikey=${encodeURIComponent(apiKey)}`
-    const response = await Promise.race([fetch(url), new Promise((_, reject) => setTimeout(() => reject(new Error('行情请求超时。')), FETCH_TIMEOUT_MS))])
+    let response
+    try {
+      response = await fetch(url, { signal: controller.signal })
+    } catch (error) {
+      if (timedOut || error?.name === 'AbortError') {
+        throw new Error('行情请求超时。')
+      }
+      throw error
+    }
     let data
     try { data = await response.json() } catch { throw new Error('行情供应商返回了无效 JSON。') }
     if (response.ok === false) throw new Error(data?.message || `行情供应商请求失败（${response.status}）。`)

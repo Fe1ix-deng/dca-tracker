@@ -70,3 +70,36 @@ it('English validation summary and local errors use translated user-facing copy'
 it('malformed loaded asset rows remain in repair state without crashing or saving',async()=>{
  const u=userEvent.setup(),save=vi.fn();render(<Settings plan={{...healthyPlan,assets:[null,...healthyPlan.assets]}} onSavePlan={save}/>);await u.click(saveButton());expect(screen.getByLabelText('保存错误摘要')).toHaveTextContent('修复');expect(save).not.toHaveBeenCalled()
 })
+
+it('updates budget currency labels and money previews from the draft market in Chinese and English',async()=>{
+ const {I18nProvider}=await import('../i18n/index.jsx')
+ const {formatMoney}=await import('../utils/money')
+ const u=userEvent.setup()
+ const {unmount}=render(<Settings plan={null}/>)
+ expect(screen.getByRole('textbox',{name:'总预算（美元）',exact:true})).toBeVisible()
+ expect(screen.getAllByText(formatMoney(50000,{market:'US'})).length).toBeGreaterThan(0)
+
+ await u.selectOptions(screen.getByRole('combobox',{name:'市场',exact:true}),'CN')
+ expect(screen.getByRole('textbox',{name:'总预算（人民币）',exact:true})).toBeVisible()
+ expect(screen.queryByRole('textbox',{name:'总预算（美元）',exact:true})).toBeNull()
+ expect(screen.getAllByText(formatMoney(50000,{market:'CN'})).length).toBeGreaterThan(0)
+ expect(screen.getAllByText(formatMoney(40000,{market:'CN'})).length).toBeGreaterThan(0)
+
+ await u.click(screen.getByRole('radio',{name:/无限定投/}))
+ expect(screen.getByRole('textbox',{name:'每期计划投入金额（人民币）',exact:true})).toBeVisible()
+ expect(screen.getAllByText(formatMoney(1000,{market:'CN'})).length).toBeGreaterThan(0)
+ unmount()
+
+ localStorage.setItem('dca-tracker-language','en-US')
+ try {
+  render(<I18nProvider><Settings plan={healthyPlan}/></I18nProvider>)
+  expect(screen.getByRole('textbox',{name:'Total budget (USD)',exact:true})).toBeVisible()
+  await u.selectOptions(screen.getByRole('combobox',{name:'Market',exact:true}),'CN')
+  expect(screen.getByRole('textbox',{name:'Total budget (CNY)',exact:true})).toBeVisible()
+  expect(screen.getAllByText(formatMoney(healthyPlan.totalBudget,{market:'CN'})).length).toBeGreaterThan(0)
+  await u.click(screen.getByRole('radio',{name:/Open-ended contributions/}))
+  expect(screen.getByRole('textbox',{name:'Planned contribution per period (CNY)',exact:true})).toBeVisible()
+ } finally {
+  localStorage.removeItem('dca-tracker-language')
+ }
+})

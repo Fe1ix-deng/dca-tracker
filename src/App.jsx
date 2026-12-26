@@ -2,7 +2,7 @@ import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } fro
 import Layout from './components/Layout'
 import { getPeriodicAmount, getSuggestedShares as getDcaSuggestedShares } from './utils/dcaCalc'
 import { calcAllTargets, getRequiredInvestment, getSuggestedShares as getVaSuggestedShares, getTrackedShares } from './utils/vaCalc'
-import { usePlan } from './hooks/usePlan'
+import { removePlanState, usePlan } from './hooks/usePlan'
 import { useRecords } from './hooks/useRecords'
 import useTheme from './hooks/useTheme'
 import { clearAll, getBackupStatus, markBackedUp, markDataChanged } from './utils/storage'
@@ -270,8 +270,8 @@ function rebuildStateAfterRecordEdit(plan, records, updatedRecord) {
 export default function App() {
   const { t } = useI18n()
   const asOfDate = useLocalDate()
-  const { plan, plans, activePlanId, setActivePlan, replacePlan, replacePlans, removePlan, resetPlan, publishPlanState, assetIntegrity: loadedIntegrity, storageError: planStorageError } = usePlan()
-  const { records, addRecord, replaceRecords, publishRecords, storageError: recordStorageError } = useRecords()
+  const { plan, plans, activePlanId, setActivePlan, resetPlan, publishPlanState, assetIntegrity: loadedIntegrity, storageError: planStorageError } = usePlan()
+  const { records, replaceRecords, publishRecords, storageError: recordStorageError } = useRecords()
   const { accent, setAccent, theme, toggleTheme } = useTheme()
   const [activeTab, setActiveTab] = useState(() => (
     typeof window === 'undefined' ? 'dashboard' : getTabFromPath(window.location.pathname)
@@ -356,44 +356,69 @@ export default function App() {
     return result
   }
 
+  const commitPersistedState = (next, nextTab) => {
+    const result = persistPlanSave({ next })
+    if (!result.ok) {
+      setSaveFailure(result.error)
+      setRecoveryRequired(true)
+      return result
+    }
+    publishSaved(next)
+    setSaveFailure('')
+    setRecoveryRequired(false)
+    markDataChanged()
+    if (nextTab) {
+      navigateTo(nextTab)
+    }
+    return { ok: true }
+  }
+
   const handleSaveRecord = (record, nextPlan) => {
     if (needsRepair || records.length >= BACKUP_LIMITS.maxRecords) {
-      setSaveFailure('数据需要修复或已达到 5000 条记录上限，请导出并整理记录。')
-      return { ok: false, error: '不能新增记录。' }
+      const error = '数据需要修复或已达到 5000 条记录上限，请导出并整理记录。'
+      setSaveFailure(error)
+      return { ok: false, error }
     }
-    const recordResult = addRecord(record)
-    if (recordResult && !recordResult.ok) return
-    replacePlan(nextPlan)
-    markDataChanged()
-    navigateTo('history')
+    const nextPlans = plans.some((item) => item.id === nextPlan.id)
+      ? plans.map((item) => (item.id === nextPlan.id ? nextPlan : item))
+      : [nextPlan, ...plans]
+    const next = {
+      plans: nextPlans,
+      activePlanId: nextPlan.id,
+      plan: nextPlan,
+      records: [record, ...records],
+    }
+    return commitPersistedState(next, 'history')
   }
 
   const handleDeleteRecord = (recordId) => {
     const { nextPlan, nextRecords } = rebuildStateAfterRecordDeletion(plan, records, recordId)
-    replaceRecords(nextRecords)
-    replacePlan(nextPlan)
-    markDataChanged()
-    navigateTo('history')
+    if (!nextPlan) {
+      return { ok: false, error: '当前没有可更新的计划。' }
+    }
+    const nextPlans = plans.map((item) => (item.id === nextPlan.id ? nextPlan : item))
+    return commitPersistedState({ plans: nextPlans, activePlanId, plan: nextPlan, records: nextRecords }, 'history')
   }
 
   const handleDeletePlan = (planId) => {
     const targetPlan = plans.find((item) => item.id === planId)
     if (!targetPlan) {
-      return
+      return { ok: false, error: '未找到要删除的计划。' }
     }
 
-    replaceRecords(records.filter((record) => record.planId !== planId))
-    removePlan(planId)
-    markDataChanged()
-    navigateTo('settings')
+    const { plans: nextPlans, activePlanId: nextActivePlanId } = removePlanState({ plans, activePlanId }, planId)
+    const nextPlan = nextPlans.find((item) => item.id === nextActivePlanId) || null
+    const nextRecords = records.filter((record) => record.planId !== planId)
+    return commitPersistedState({ plans: nextPlans, activePlanId: nextActivePlanId, plan: nextPlan, records: nextRecords }, 'settings')
   }
 
   const handleEditRecord = (updatedRecord) => {
     const { nextPlan, nextRecords } = rebuildStateAfterRecordEdit(plan, records, updatedRecord)
-    replaceRecords(nextRecords)
-    replacePlan(nextPlan)
-    markDataChanged()
-    navigateTo('history')
+    if (!nextPlan) {
+      return { ok: false, error: '当前没有可更新的计划。' }
+    }
+    const nextPlans = plans.map((item) => (item.id === nextPlan.id ? nextPlan : item))
+    return commitPersistedState({ plans: nextPlans, activePlanId, plan: nextPlan, records: nextRecords }, 'history')
   }
 
   const handleImportBackup = (payload) => {

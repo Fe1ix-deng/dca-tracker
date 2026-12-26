@@ -79,3 +79,29 @@ it('failed import leaves Settings and the previous published plans unchanged',as
  let result;await act(async()=>{result=await capture.current.onImportBackup({plans:[{...healthyPlan,id:'replacement'}],activePlanId:'replacement',records:[]})})
  expect(result.ok).toBe(false);expect(capture.current.plan.id).toBe(healthyPlan.id);expect(location.pathname).toBe('/');expect(localStorage.getItem(K.lastDataChangeAt)).toBeNull();for(const[k,v]of Object.entries(before))expect(localStorage.getItem(k)).toBe(v)
 })
+
+it.each([
+ ['onSaveRecord', ctx => ctx.onSaveRecord({ ...healthyRecord, id: 'rec-2', periodIndex: 1 }, { ...ctx.plan, currentPeriod: 2 })],
+ ['onEditRecord', ctx => ctx.onEditRecord({ ...ctx.records[0], note: 'updated note' })],
+ ['onDeleteRecord', ctx => ctx.onDeleteRecord(ctx.records[0].id)],
+ ['onDeletePlan', ctx => ctx.onDeletePlan(ctx.plan.id)],
+])('%s rolls back storage and does not navigate when localStorage write fails', async (_name, invoke) => {
+ await start([healthyPlan], [healthyRecord])
+ const before = Object.fromEntries([K.plans, K.plan, K.activePlanId, K.records].map(k => [k, localStorage.getItem(k)]))
+ const beforeRecords = capture.current.records
+ const beforePlan = capture.current.plan
+ const native = Storage.prototype.setItem
+ let writes = 0
+ vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (k, v) {
+  if ([K.plans, K.plan, K.activePlanId, K.records].includes(k) && ++writes === 4) throw Error('quota')
+  return native.call(this, k, v)
+ })
+ let result
+ await act(async () => { result = invoke(capture.current) })
+ expect(result.ok).toBe(false)
+ expect(capture.current.plan).toEqual(beforePlan)
+ expect(capture.current.records).toEqual(beforeRecords)
+ expect(localStorage.getItem(K.lastDataChangeAt)).toBeNull()
+ expect(screen.getByRole('heading', { name: 'Settings coordinator fixture' })).toBeVisible()
+ for (const [k, v] of Object.entries(before)) expect(localStorage.getItem(k)).toBe(v)
+})

@@ -248,8 +248,16 @@ export default function OperationPanel({ plan, records, onSaveRecord, onNavigate
       }),
     }
 
-    onSaveRecord(record, nextPlan)
-    onNavigate('history')
+    const result = onSaveRecord?.(record, nextPlan)
+    if (result && typeof result.then === 'function') {
+      result.then((resolved) => {
+        if (resolved?.ok === true) {
+          onNavigate?.('history')
+        }
+      }, () => {})
+    } else if (result?.ok === true) {
+      onNavigate?.('history')
+    }
   }
 
   return (

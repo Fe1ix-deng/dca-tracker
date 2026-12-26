@@ -427,12 +427,13 @@ describe('rebuildPlanState', () => {
 describe('single-plan deletion wiring', () => {
   it('removes a plan, its records, and returns to Settings', () => {
     const source = readFileSync(new URL('./App.jsx', import.meta.url), 'utf8')
-    const deleteHandler = source.match(/const handleDeletePlan = \(planId\) => \{([\s\S]*?)\n  \}\n\n  const handleImportBackup/)?.[1] ?? ''
+    const deleteHandler = source.match(/const handleDeletePlan = \(planId\) => \{([\s\S]*?)\n  \}\n\n  const handleEditRecord/)?.[1] ?? ''
 
     expect(deleteHandler).toContain('records.filter((record) => record.planId !== planId)')
-    expect(deleteHandler).toContain('removePlan(planId)')
-    expect(deleteHandler).toContain('markDataChanged()')
-    expect(deleteHandler).toContain("navigateTo('settings')")
+    expect(deleteHandler).toContain('removePlanState({ plans, activePlanId }, planId)')
+    expect(deleteHandler).toContain("commitPersistedState({ plans: nextPlans, activePlanId: nextActivePlanId, plan: nextPlan, records: nextRecords }, 'settings')")
+    expect(source).toContain('persistPlanSave({ next })')
+    expect(source).toContain('markDataChanged()')
     expect(source).toContain('onDeletePlan={handleDeletePlan}')
   })
 })
