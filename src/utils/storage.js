@@ -15,7 +15,7 @@ function canUseStorage() {
 
   try {
     return typeof window.localStorage !== 'undefined'
-  } catch (error) {
+  } catch {
     return false
   }
 }

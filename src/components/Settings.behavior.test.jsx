@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen, waitFor, act, fireEvent } from '@testing-library/react'
+import { render, screen, waitFor, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { it, expect, vi } from 'vitest'
 import Settings from './Settings'

@@ -12,3 +12,5 @@ config.toml
 .DS_Store
 .superpowers/
 .worktrees/
+docs/verification/
+录屏素材/

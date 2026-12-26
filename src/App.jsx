@@ -5,7 +5,7 @@ import { calcAllTargets, getRequiredInvestment, getSuggestedShares as getVaSugge
 import { removePlanState, usePlan } from './hooks/usePlan'
 import { useRecords } from './hooks/useRecords'
 import useTheme from './hooks/useTheme'
-import { clearAll, getBackupStatus, markBackedUp, markDataChanged } from './utils/storage'
+import { clearAll, getBackupStatus, markDataChanged } from './utils/storage'
 import { getBudgetLimitedShares, getRemainingDeployableBudget } from './utils/budget'
 import { downloadBackupJson, rescueRawBackup } from './utils/backup'
 import { savePlanDraft } from './utils/planSaveCoordinator'

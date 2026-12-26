@@ -134,7 +134,6 @@ export default function Dashboard({ plan, records, onNavigate, asOfDate: provide
   const totalPeriods = Math.max(1, Number(plan.totalPeriods) || 1)
   const completedPeriods = planRecords.length
   const nextPeriodNumber = completedPeriods + 1
-  const latestExecutionDate = latestRecord?.date || ''
   const nextContributionDate = contributionState.nextDate ? formatScheduleDate(contributionState.nextDate, language) : t(contributionState.status === 'completed' ? '计划已完成' : contributionState.status === 'limited' ? '已达到记录上限' : '日期未知，请检查最近记录')
   let consecutivePeriods = 0
   for (let index = planRecords.length - 1; index >= 0; index -= 1) {
