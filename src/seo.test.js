@@ -36,13 +36,14 @@ describe('SEO and GEO static assets', () => {
     }
   })
 
-  it('builds FAQ as a separate HTML entry and rewrites /faq to it', () => {
+  it('builds FAQ as a separate HTML entry and configures Cloudflare Workers static assets', () => {
     const viteConfig = readProjectFile('vite.config.js')
-    const vercelConfig = readProjectFile('vercel.json')
+    const wranglerConfig = readProjectFile('wrangler.jsonc')
 
     expect(viteConfig).toContain("faq: resolve(__dirname, 'faq.html')")
-    expect(vercelConfig).toContain('"source": "/faq"')
-    expect(vercelConfig).toContain('"destination": "/faq.html"')
+    expect(wranglerConfig).toContain('"directory": "./dist"')
+    expect(wranglerConfig).toContain('"run_worker_first": ["/api/*"]')
+    expect(wranglerConfig).toContain('"not_found_handling": "single-page-application"')
   })
 
   it('restores homepage metadata after leaving FAQ in the SPA', () => {

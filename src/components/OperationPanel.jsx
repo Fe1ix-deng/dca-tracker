@@ -15,7 +15,7 @@ import { canonicalTicker } from '../utils/planConstraints'
 import PriceProvenance from './PriceProvenance'
 import { getBudgetLimitedShares, getRemainingDeployableBudget } from '../utils/budget'
 import { formatPrice, normalizePriceInput, roundPrice } from '../utils/marketPrecision'
-import { formatMoney } from '../utils/money'
+import { formatMoney, roundToTwo } from '../utils/money'
 import { useI18n } from '../i18n/index.jsx'
 import { createUuid } from '../utils/ids'
 
@@ -26,11 +26,6 @@ const decisionOptions = [
 ]
 
 // Ready / Pending are rendered through translated user-facing status labels.
-
-
-function roundToTwo(value) {
-  return Number((Number(value) || 0).toFixed(2))
-}
 
 export function normalizeOperationPrice(value, marketOrPlan) {
   return normalizePriceInput(value, marketOrPlan)

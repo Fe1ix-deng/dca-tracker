@@ -1,6 +1,0 @@
-{
-  "rewrites": [
-    { "source": "/faq", "destination": "/faq.html" },
-    { "source": "/((?!api(?:/|$)).*)", "destination": "/index.html" }
-  ]
-}

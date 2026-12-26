@@ -1,8 +1,5 @@
 import { getDeployableBudget } from './budget'
-
-function roundToTwo(value) {
-  return Number((Number(value) || 0).toFixed(2))
-}
+import { roundToTwo } from './money'
 
 export function getPeriodicAmount(plan = {}, assetWeight = 0) {
   if (plan?.budgetMode === 'open-ended') {

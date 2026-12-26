@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ChevronDown, ChevronUp, Plus, Save, Sparkles, Trash2 } from 'lucide-react'
 import { estimateTargetYield } from '../utils/yieldEstimator'
 import { normalizeDate, normalizeSplitEvents, parseSplitRatio } from '../utils/stockSplits'
@@ -139,12 +139,13 @@ export function getSavedReserveRatio(isOpenEnded, reserveRatio) {
   return clampReserveRatio(reserveRatio ?? 0.2)
 }
 
+function rowForm(source) {
+  const normalized = normalizeFormPlan(source)
+  return { ...normalized, assets: normalized.assets.map(asset => ({ ...asset, draftRowId: createUuid() })) }
+}
+
 export default function Settings({ plan, plans = [], records = [], assetIntegrity, persistenceError, onSavePlan, onNavigate, onClearAllData, onImportBackup, onDeletePlan }) {
   const { t } = useI18n()
-  const rowForm = source => {
-    const normalized = normalizeFormPlan(source)
-    return { ...normalized, assets: normalized.assets.map(asset => ({ ...asset, draftRowId: createUuid() })) }
-  }
   const [form, setForm] = useState(() => rowForm(plan))
   const [hasSubmitted, setHasSubmitted] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
@@ -202,13 +203,13 @@ export default function Settings({ plan, plans = [], records = [], assetIntegrit
   const validation = validatePlanDraft(form, { existingPlanIds: plans.map(p => p.id), editingPlanId, planRecordCount: records.filter(r => r.planId === editingPlanId).length, assetIntegrity: editingPlanId ? integrity : null })
   const errors = hasSubmitted ? [...validation.errors, ...validateAssetIdentityChange(original, form, records), ...serverErrors] : []
   const isProtected = asset => (editingPlanId && integrity?.protectedTickers?.has(canonicalTicker(asset.ticker))) || (form.splitEvents || []).some(event => canonicalTicker(event.ticker) === canonicalTicker(asset.ticker)) || Boolean(editingPlanId && integrity?.needsRepair)
-  const focusField = field => {
+  const focusField = useCallback(field => {
     const target = [...(rootRef.current?.querySelectorAll('[data-field]') || [])].find(node => node.dataset.field === field)
       || rootRef.current?.querySelector('[data-field="form"]')
     target?.focus({ preventScroll: true })
     target?.scrollIntoView({ block: 'center', behavior: 'instant' })
-  }
-  useEffect(() => { if (focusRequest) focusField(focusRequest.field) }, [focusRequest])
+  }, [])
+  useEffect(() => { if (focusRequest) focusField(focusRequest.field) }, [focusRequest, focusField])
   const requestFocus = field => setFocusRequest({ field, tick: Date.now() })
   const fieldProps = field => ({
     'data-field': field, id: 'plan-' + field, 'aria-label': ({name:t('名称'),totalBudget:totalBudgetLabel,totalPeriods:t('总期数'),periodicTarget:periodicTargetLabel,market:t('市场'),frequency:t('定投频率')})[field],

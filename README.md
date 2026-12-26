@@ -84,14 +84,24 @@ npm run dev
 
 ### 部署说明
 
-行情接口 `api/quotes.js` 使用 Vercel Serverless Function 运行，只读取服务端环境变量 `TWELVE_DATA_API_KEY`。Cloudflare 的 `cloudflare/worker.js` 将 `/api/quotes` 转发到现有 Vercel 站点的固定行情路径，其余请求使用静态 assets；不转发浏览器 Cookie，也不在 Cloudflare 复制密钥。自行部署时请将该固定上游改为自己的 Vercel 地址，或实现独立行情服务。
+本项目统一运行在 Cloudflare Workers 上：静态站点由 `wrangler.jsonc` 的 `assets`（`./dist`）托管，`/api/quotes` 由 `cloudflare/worker.js`（调用 `cloudflare/quotes.js`）直接向 Twelve Data 请求行情，仅从 Cloudflare 服务端环境变量读取 `TWELVE_DATA_API_KEY`。
+
+部署或自建时，请先构建静态产物，再在 Cloudflare Worker 中配置密钥并发布：
+
+```bash
+npm run build
+npx wrangler secret put TWELVE_DATA_API_KEY
+npx wrangler deploy
+```
+
+本地使用 Wrangler 调试行情接口时，可在项目根目录创建 `.dev.vars` 文件写入 `TWELVE_DATA_API_KEY=your_api_key_here`（切勿使用 `VITE_` 前缀）。
 
 ### 自动行情获取（可选）
 
 配置 Twelve Data API Key 后，点击"自动获取价格"即可填入最新市价。未配置或接口失败时自动降级为手动输入，不影响核心功能。
 
 ```bash
-# .env 文件
+# Cloudflare Worker 本地开发：.dev.vars（线上请使用 wrangler secret put TWELVE_DATA_API_KEY）
 TWELVE_DATA_API_KEY=your_api_key_here
 ```
 

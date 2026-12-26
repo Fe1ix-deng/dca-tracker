@@ -1,5 +1,11 @@
 import { normalizeMarket } from './marketPrecision'
 
+export function roundToTwo(value) {
+  const numeric = Number(value)
+  if (!Number.isFinite(numeric)) return 0
+  return Number(numeric.toFixed(2))
+}
+
 export function getCurrency(marketOrPlan) {
   return normalizeMarket(marketOrPlan) === 'CN' ? 'CNY' : 'USD'
 }

@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { englishTranslations } from './translations'
 
 export const LANGUAGE_STORAGE_KEY = 'dca-tracker-language'
@@ -36,7 +36,7 @@ const I18nContext = createContext(null)
 export function I18nProvider({ children }) {
   const [language, setLanguageState] = useState(() => readStoredLanguage())
 
-  const setLanguage = (nextLanguage) => setLanguageState(normalizeLanguage(nextLanguage))
+  const setLanguage = useCallback((nextLanguage) => setLanguageState(normalizeLanguage(nextLanguage)), [])
 
   useEffect(() => {
     writeStoredLanguage(language)
@@ -47,7 +47,7 @@ export function I18nProvider({ children }) {
     language,
     setLanguage,
     t: (source, params) => translate(language, source, params),
-  }), [language])
+  }), [language, setLanguage])
 
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>
 }

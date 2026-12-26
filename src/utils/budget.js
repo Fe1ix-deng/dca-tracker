@@ -1,8 +1,6 @@
-const DEFAULT_RESERVE_RATIO = 0.2
+import { roundToTwo } from './money'
 
-function roundToTwo(value) {
-  return Number((Number(value) || 0).toFixed(2))
-}
+const DEFAULT_RESERVE_RATIO = 0.2
 
 export function getReserveRatio(plan = {}) {
   const reserveRatio = Number(plan.reserveRatio)

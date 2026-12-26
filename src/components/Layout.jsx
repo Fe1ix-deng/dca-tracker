@@ -92,14 +92,14 @@ function ThemeControl({ theme, accent = 'indigo', onToggleTheme, onChangeAccent,
     }
   }
 
-  const handleDocumentPointerDown = (event) => {
-    if (!wrapperRef.current?.contains(event.target)) {
-      closeAccentMenu()
-    }
-  }
-
   useEffect(() => {
     if (!isAccentMenuOpen) return undefined
+
+    const handleDocumentPointerDown = (event) => {
+      if (!wrapperRef.current?.contains(event.target)) {
+        setIsAccentMenuOpen(false)
+      }
+    }
 
     document.addEventListener('pointerdown', handleDocumentPointerDown)
     return () => document.removeEventListener('pointerdown', handleDocumentPointerDown)

@@ -1,10 +1,5 @@
 import { getDeployableBudget } from './budget'
-
-function roundToTwo(value) {
-  const numeric = Number(value)
-  if (!Number.isFinite(numeric)) return 0
-  return Number(numeric.toFixed(2))
-}
+import { roundToTwo } from './money'
 
 const MAX_TARGET_VALUE = Number.MAX_SAFE_INTEGER
 

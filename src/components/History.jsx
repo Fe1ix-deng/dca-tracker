@@ -4,7 +4,7 @@ import { formatNumericInput, normalizeNumericInput, toNumberOrFallback } from '.
 import { downloadFile } from '../utils/download'
 import BackupImportButton from './BackupImportButton'
 import { formatPrice, normalizePriceInput, roundPrice } from '../utils/marketPrecision'
-import { formatMoney } from '../utils/money'
+import { formatMoney, roundToTwo } from '../utils/money'
 import { useI18n } from '../i18n/index.jsx'
 import { parseExecutionDate } from '../utils/executionDate'
 
@@ -34,10 +34,6 @@ function getTagClass(tag) {
 
 function getFilterLabel(value, t = (source) => source) {
   return t(filters.find((filter) => filter.value === value)?.label || value || '未标记')
-}
-
-function roundToTwo(value) {
-  return Number((Number(value) || 0).toFixed(2))
 }
 
 function isZeroShareAsset(asset) {
