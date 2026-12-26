@@ -47,18 +47,19 @@ function getProgressToneClass(ratio) {
 }
 
 function getGapToneClass(value) {
-  if (value >= 0.75) return 'text-accent'
-  if (value <= -0.75) return 'text-warning'
-  return 'text-textSoft'
+  if (value === null || value === undefined) return 'allocation-gap-neutral'
+  if (value >= 0.75) return 'allocation-gap-accent'
+  if (value <= -0.75) return 'allocation-gap-warning'
+  return 'allocation-gap-neutral'
 }
 
 function MetricCard({ label, value, detail, tone = 'text-white' }) {
   return (
-    <article className="subtle-panel dashboard-metric-card p-5">
+    <article className="subtle-panel dashboard-metric-card p-3 sm:p-4 lg:p-5">
       <div className="min-w-0">
         <p className="mini-kicker">{label}</p>
-        <p className={`mt-4 data-value dashboard-tile-value ${tone}`}>{value}</p>
-        {detail ? <p className="mt-2 text-xs text-muted-foreground">{detail}</p> : null}
+        <p className={`mt-2 sm:mt-3.5 data-value dashboard-tile-value ${tone}`}>{value}</p>
+        {detail ? <p className="mt-1.5 text-[11px] leading-4 text-muted-foreground sm:mt-2 sm:text-xs">{detail}</p> : null}
       </div>
     </article>
   )
@@ -280,9 +281,12 @@ export default function Dashboard({ plan, records, onNavigate, asOfDate: provide
           </div>
           <div className="dashboard-execution-continuity subtle-panel p-3">
             <p className="data-value text-sm">
-              {consecutivePeriods > 0 ? t('已连续执行 {periods} 期', { periods: consecutivePeriods }) : t('等待首次执行')}
+              {consecutivePeriods > 0
+                ? t('已连续执行 {periods} 期', { periods: consecutivePeriods })
+                : latestRecord.tag === 'paused'
+                  ? t('最近一期已暂停')
+                  : t('当前暂无连续执行')}
             </p>
-            {latestRecord.tag === 'paused' ? <p className="mt-1 text-xs text-muted-foreground">{t('最近一期已暂停。')}</p> : null}
           </div>
         </div>
       </article>
@@ -320,16 +324,31 @@ export default function Dashboard({ plan, records, onNavigate, asOfDate: provide
           <div className="dashboard-allocation-table-body">
             {currentWeightData.map((asset) => (
               <div key={asset.name} className="dashboard-allocation-table-row">
-                <span className="data-value text-sm">
-                  {asset.name}
-                  <span className="mt-1 block text-xs font-normal text-muted-foreground">{t('价格')} {asset.price>0?formatPrice(asset.price, plan):'--'}</span><PriceProvenance snapshot={snapshots[canonicalTicker(asset.name)]} holding={holdings[canonicalTicker(asset.name)]} compact/>
-                </span>
-                <span className="data-subtle">{asset.shares===null?'--':formatShares(asset.shares)} {t('股')}</span>
-                <span className="data-subtle">{asset.actualWeight===null?'--':asset.actualWeight+'%'} / {asset.targetWeight}%</span>
-                <span className={`data-subtle ${getGapToneClass(asset.weightGap)}`}>
-                  {asset.weightGap===null?'--':(asset.weightGap>=0?'+':'')+asset.weightGap+'%'}
-                </span>
-                <span className="data-subtle text-right">{asset.value===null?'--':formatMoney(asset.value, plan)}</span>
+                <div className="allocation-cell-asset min-w-0">
+                  <span className="data-value text-sm font-semibold">{asset.name}</span>
+                  <span className="mt-0.5 block text-xs font-normal text-muted-foreground">
+                    {t('价格')} {asset.price > 0 ? formatPrice(asset.price, plan) : '--'}
+                  </span>
+                  <PriceProvenance snapshot={snapshots[canonicalTicker(asset.name)]} holding={holdings[canonicalTicker(asset.name)]} compact />
+                </div>
+                <div className="allocation-cell-shares">
+                  <span className="allocation-mobile-label">{t('持仓股数')}</span>
+                  <span className="data-subtle">{asset.shares === null ? '--' : formatShares(asset.shares)} {t('股')}</span>
+                </div>
+                <div className="allocation-cell-weight">
+                  <span className="allocation-mobile-label">{t('当前 / 目标')}</span>
+                  <span className="data-subtle">{asset.actualWeight === null ? '--' : `${asset.actualWeight}%`} / {asset.targetWeight}%</span>
+                </div>
+                <div className="allocation-cell-gap">
+                  <span className="allocation-mobile-label">{t('偏离')}</span>
+                  <span className={`allocation-gap-badge ${getGapToneClass(asset.weightGap)}`}>
+                    {asset.weightGap === null ? '--' : `${asset.weightGap >= 0 ? '+' : ''}${asset.weightGap}%`}
+                  </span>
+                </div>
+                <div className="allocation-cell-value">
+                  <span className="allocation-mobile-label">{t('市值')}</span>
+                  <span className="data-subtle allocation-value-text">{asset.value === null ? '--' : formatMoney(asset.value, plan)}</span>
+                </div>
               </div>
             ))}
           </div>

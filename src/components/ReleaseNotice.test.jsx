@@ -12,10 +12,11 @@ describe('release notice interface', () => {
     expect(source).toContain("window.dispatchEvent(new Event(RELEASE_READ_EVENT))")
   })
 
-  it('uses Escape closing and a right-aligned unclipped panel', () => {
+  it('uses Escape closing and a right-aligned unclipped panel docked in flow', () => {
     expect(source).toContain("event.key === 'Escape'")
     expect(styles).toMatch(/\.release-notice-panel\s*\{[\s\S]*right:\s*0;/)
-    expect(styles).toMatch(/\.app-toolbar\s*\{[\s\S]*position:\s*fixed;/)
+    expect(styles).toMatch(/\.app-toolbar\s*\{[\s\S]*position:\s*relative;/)
+    expect(styles).not.toMatch(/\.app-toolbar\s*\{[^}]*position:\s*fixed;/)
   })
 
   it('contracts vertically toward the bell without lateral drift', () => {

@@ -854,20 +854,20 @@ export default function Settings({ plan, plans = [], records = [], assetIntegrit
             </div>
 
             <div className="mt-3 subtle-panel p-4">
-              <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_180px_160px_auto] md:items-end">
-                <label className="space-y-2">
-                  <span className="text-sm text-muted-foreground">{t('标的')}</span>
+              <div className="settings-split-form-grid grid gap-3.5 sm:grid-cols-2 sm:items-end">
+                <label className="min-w-0 space-y-2">
+                  <span className="block whitespace-nowrap text-sm text-muted-foreground">{t('标的')}</span>
                   <select
                     value={splitEventDraft.ticker}
                     onChange={(event) => setSplitEventDraft((current) => ({ ...current, ticker: event.target.value }))}
-                    className="surface-input"
+                    className="surface-select"
                   >
                     <option value="">{t('选择标的')}</option>
                     {form.assets.map((asset) => <option key={asset.ticker} value={asset.ticker}>{asset.ticker}</option>)}
                   </select>
                 </label>
-                <label className="space-y-2">
-                  <span className="text-sm text-muted-foreground">{t('生效日期')}</span>
+                <label className="min-w-0 space-y-2">
+                  <span className="block whitespace-nowrap text-sm text-muted-foreground">{t('生效日期')}</span>
                   <input
                     type="date"
                     value={splitEventDraft.effectiveDate}
@@ -875,8 +875,8 @@ export default function Settings({ plan, plans = [], records = [], assetIntegrit
                     className="surface-input"
                   />
                 </label>
-                <label className="space-y-2">
-                  <span className="text-sm text-muted-foreground">{t('比例（新:旧）')}</span>
+                <label className="min-w-0 space-y-2">
+                  <span className="block whitespace-nowrap text-sm text-muted-foreground">{t('比例（新:旧）')}</span>
                   <input
                     type="text"
                     inputMode="decimal"
@@ -886,7 +886,7 @@ export default function Settings({ plan, plans = [], records = [], assetIntegrit
                     className="surface-input financial-input"
                   />
                 </label>
-                <button type="button" onClick={addSplitEvent} className="control-button-primary">
+                <button type="button" onClick={addSplitEvent} className="control-button-primary min-h-[3.125rem] w-full">
                   <Plus size={16} />
                   {t('记录事件')}
                 </button>

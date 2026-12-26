@@ -99,8 +99,8 @@ describe('dashboard execution continuity', () => {
       createRecord(1),
       createRecord(2, 'paused'),
     ])
-    expect(pausedMarkup).toContain('等待首次执行')
     expect(pausedMarkup).toContain('最近一期已暂停')
+    expect(pausedMarkup).not.toContain('等待首次执行')
   })
 })
 

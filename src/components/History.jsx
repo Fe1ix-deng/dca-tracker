@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { ChevronDown, ChevronUp, Download, Pencil, Trash2 } from 'lucide-react'
+import { ChevronDown, ChevronUp, Download, MinusCircle, Pencil, Trash2 } from 'lucide-react'
 import { formatNumericInput, normalizeNumericInput, toNumberOrFallback } from '../utils/numericInput'
 import { downloadFile } from '../utils/download'
 import BackupImportButton from './BackupImportButton'
@@ -307,23 +307,23 @@ export default function History({ plan, records, onDeleteRecord, onEditRecord, o
           </div>
         </div>
 
-        <div className="mt-5 grid gap-3 lg:grid-cols-4">
+        <div className="mt-4 grid grid-cols-2 gap-2.5 lg:grid-cols-4">
           <div className="surface-stat">
             <p className="mini-kicker">{t('记录数')}</p>
-            <p className="mt-3 data-value text-xl">{planRecords.length}</p>
+            <p className="mt-2.5 data-value text-lg sm:text-xl">{planRecords.length}</p>
           </div>
           <div className="surface-stat">
             <p className="mini-kicker">{t('累计投入')}</p>
-            <p className="mt-3 data-value text-xl">{formatMoney(totalInvested, plan)}</p>
+            <p className="mt-2.5 data-value text-lg sm:text-xl">{formatMoney(totalInvested, plan)}</p>
           </div>
           <div className="surface-stat">
             <p className="mini-kicker">{t('最近记录')}</p>
-            <p className="mt-3 data-value text-xl">{latestRecord ? formatDate(latestRecord.date) : '--'}</p>
-            <p className="mt-2 text-xs text-muted-foreground">{latestRecordTagLabel}</p>
+            <p className="mt-2.5 data-value text-lg sm:text-xl">{latestRecord ? formatDate(latestRecord.date) : '--'}</p>
+            <p className="mt-1.5 text-xs text-muted-foreground">{latestRecordTagLabel}</p>
           </div>
           <div className="surface-stat">
             <p className="mini-kicker">{t('模式')}</p>
-            <p className="mt-3 text-base font-medium text-white">{isOpenEnded ? t('无限定投') : t('固定预算')}</p>
+            <p className="mt-2.5 text-base font-medium text-white">{isOpenEnded ? t('无限定投') : t('固定预算')}</p>
           </div>
         </div>
 
@@ -382,7 +382,7 @@ export default function History({ plan, records, onDeleteRecord, onEditRecord, o
                     {record.note ? <p className="mt-4 line-clamp-2 max-w-3xl text-sm leading-6 text-muted-foreground">{record.note}</p> : null}
                   </div>
 
-                  <div className="flex w-full flex-wrap justify-end gap-2 sm:w-auto">
+                  <div className="history-card-actions flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto">
                     <button
                       type="button"
                       onClick={() => setExpandedId(expanded ? '' : record.id)}
@@ -399,21 +399,23 @@ export default function History({ plan, records, onDeleteRecord, onEditRecord, o
                       <Pencil size={16} />
                       {t('编辑记录')}
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => handleDelete(record)}
-                      className="control-button-danger"
-                    >
-                      <Trash2 size={16} />
-                      {t('删除')}
-                    </button>
+                    <div className="history-record-danger-group">
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(record)}
+                        className="control-button-danger"
+                      >
+                        <Trash2 size={15} />
+                        {t('删除整条记录')}
+                      </button>
+                    </div>
                   </div>
                 </div>
 
                 {editing ? (
                   <div className="mt-5 border-t border-white/[0.06] pt-5">
                     <div className="mb-4 rounded-md border border-accent/20 bg-accent/10 px-3 py-2 text-sm text-textSoft">
-                      {t('正在编辑第 {period} 期记录，保存后会沿用现有回调重建计划状态。', { period: record.periodIndex + 1 })}
+                      {t('正在编辑第 {period} 期记录，保存后会自动重新计算后续持仓与资金进度。', { period: record.periodIndex + 1 })}
                     </div>
                     <div className="grid gap-4 xl:grid-cols-2">
                       {record.assets.map((asset) => {
@@ -426,19 +428,7 @@ export default function History({ plan, records, onDeleteRecord, onEditRecord, o
                           <div key={asset.ticker} className="subtle-panel p-4">
                             <div className="flex items-center justify-between gap-3">
                               <p className="data-value text-base">{asset.ticker}</p>
-                              <div className="flex flex-wrap items-center justify-end gap-2">
-                                <span className="mini-kicker">{asset.priceSource === 'auto' ? t('自动价格') : t('手动价格')}</span>
-                                {isZeroShareAsset(draftAsset) && record.assets.length > 1 ? (
-                                  <button
-                                    type="button"
-                                    onClick={() => handleDeleteAsset(record, asset)}
-                                    className="control-button-danger px-3 py-2 text-xs"
-                                  >
-                                    <Trash2 size={14} />
-                                    {t('删除该标的')}
-                                  </button>
-                                ) : null}
-                              </div>
+                              <span className="mini-kicker">{asset.priceSource === 'auto' ? t('自动价格') : t('手动价格')}</span>
                             </div>
                             <div className="mt-4 grid gap-3 sm:grid-cols-2">
                               <label className="space-y-2">
@@ -475,6 +465,18 @@ export default function History({ plan, records, onDeleteRecord, onEditRecord, o
                                 {formatMoney(roundToTwo(toNumberOrFallback(draftAsset.price, 0) * toNumberOrFallback(draftAsset.actualShares, 0)), plan)}
                               </span>
                             </div>
+                            {isZeroShareAsset(draftAsset) && record.assets.length > 1 ? (
+                              <div className="history-asset-remove-bar mt-3.5 flex justify-end border-t border-white/[0.06] pt-3">
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteAsset(record, asset)}
+                                  className="control-button-danger-subtle px-3 py-1.5 text-xs"
+                                >
+                                  <MinusCircle size={14} aria-hidden="true" />
+                                  {t('移除该标的')}
+                                </button>
+                              </div>
+                            ) : null}
                           </div>
                         )
                       })}
@@ -536,27 +538,17 @@ export default function History({ plan, records, onDeleteRecord, onEditRecord, o
                               <p className="data-value text-base">{asset.ticker}</p>
                               <p className="mt-1 text-xs text-muted-foreground">{t('价格来源：')}{asset.priceSource === 'auto' ? t('自动') : t('手动')}</p>
                             </div>
-                            <div className="grid gap-2 text-right">
+                            <div className="grid gap-1.5 text-right">
                               <p className="text-sm text-muted-foreground">
                                 {t('操作价格')} <span className="data-subtle">{formatHistoryPrice(asset.price, plan)}</span>
                               </p>
                               <p className="text-sm text-muted-foreground">
                                 {t('目标值')} <span className="data-subtle">{formatMoney(asset.targetValue, plan)}</span>
                               </p>
-                              {isZeroShareAsset(asset) && record.assets.length > 1 ? (
-                                <button
-                                  type="button"
-                                  onClick={() => handleDeleteAsset(record, asset)}
-                                  className="control-button-danger justify-self-end px-3 py-2 text-xs"
-                                >
-                                  <Trash2 size={14} />
-                                  {t('删除该标的')}
-                                </button>
-                              ) : null}
                             </div>
                           </div>
 
-                          <div className="mt-4 grid gap-3 md:grid-cols-4">
+                          <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">
                             <div className="surface-stat">
                               <p className="mini-kicker">{asset.totalCurrentValueBefore !== undefined ? t('计划内持仓价值') : t('前持仓价值')}</p>
                               <p className="mt-3 data-value text-base">{formatMoney(asset.currentValueBefore, plan)}</p>
@@ -581,6 +573,18 @@ export default function History({ plan, records, onDeleteRecord, onEditRecord, o
                           {adjusted.hasAdjustment ? (
                             <div className="mt-3 rounded-md border border-accent/20 bg-accent/10 px-3 py-3 text-sm text-textSoft">
                               {t('拆股调整后口径：')}{adjusted.shares} {t('股')} · {formatHistoryPrice(adjusted.price, plan)}/{t('股')}
+                            </div>
+                          ) : null}
+                          {isZeroShareAsset(asset) && record.assets.length > 1 ? (
+                            <div className="history-asset-remove-bar mt-3.5 flex justify-end border-t border-white/[0.06] pt-3">
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteAsset(record, asset)}
+                                className="control-button-danger-subtle px-3 py-1.5 text-xs"
+                              >
+                                <MinusCircle size={14} aria-hidden="true" />
+                                {t('移除该标的')}
+                              </button>
                             </div>
                           ) : null}
                         </div>

@@ -3,11 +3,13 @@ import {
   BarChart3,
   Check,
   ChevronDown,
+  ChevronUp,
   Download,
   History as HistoryIcon,
   MessageCircleQuestion,
   Moon,
   Settings as SettingsIcon,
+  SlidersHorizontal,
   SunMedium,
   TriangleAlert,
   WalletCards,
@@ -50,6 +52,7 @@ function PlanSelector({ plans, activePlanId, onChangeActivePlan, onCreatePlan, c
       <div className="shell-plan-select-wrap">
         <select
           aria-label={t('切换当前计划')}
+          className="appearance-none"
           value={activePlanId}
           onChange={(event) => onChangeActivePlan?.(event.target.value)}
         >
@@ -220,29 +223,168 @@ function LanguageControl({ language, onChangeLanguage, compact = false, t }) {
   )
 }
 
+function MobilePreferencesMenu({
+  theme,
+  accent = 'indigo',
+  onToggleTheme,
+  onChangeAccent,
+  language,
+  onChangeLanguage,
+  t,
+}) {
+  const isDark = theme === 'dark'
+  const [isOpen, setIsOpen] = useState(false)
+  const wrapperRef = useRef(null)
+  const triggerRef = useRef(null)
+
+  useEffect(() => {
+    if (!isOpen) return undefined
+
+    const handlePointerDown = (event) => {
+      if (!wrapperRef.current?.contains(event.target)) {
+        setIsOpen(false)
+      }
+    }
+
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        setIsOpen(false)
+        triggerRef.current?.focus()
+      }
+    }
+
+    document.addEventListener('pointerdown', handlePointerDown)
+    document.addEventListener('keydown', handleKeyDown)
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown)
+      document.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [isOpen])
+
+  const selectTheme = (nextTheme) => {
+    if (nextTheme !== theme) {
+      onToggleTheme?.()
+    }
+  }
+
+  return (
+    <div ref={wrapperRef} className="mobile-prefs">
+      <button
+        ref={triggerRef}
+        type="button"
+        aria-label={t('显示与偏好')}
+        title={t('显示与偏好')}
+        aria-haspopup="dialog"
+        aria-expanded={isOpen}
+        onClick={() => setIsOpen((open) => !open)}
+        className="mobile-prefs-trigger"
+      >
+        <SlidersHorizontal size={17} aria-hidden="true" />
+      </button>
+
+      {isOpen ? (
+        <section
+          role="dialog"
+          aria-label={t('显示与偏好')}
+          className="mobile-prefs-popover"
+        >
+          <div className="mobile-prefs-section">
+            <p className="mobile-prefs-label">{t('外观主题')}</p>
+            <div className="mobile-prefs-theme-group" role="group" aria-label={t('外观主题')}>
+              <button
+                type="button"
+                aria-pressed={!isDark}
+                onClick={() => selectTheme('light')}
+                className={!isDark ? 'mobile-prefs-segment mobile-prefs-segment-active' : 'mobile-prefs-segment'}
+              >
+                <SunMedium size={15} aria-hidden="true" />
+                <span>{t('日间')}</span>
+              </button>
+              <button
+                type="button"
+                aria-pressed={isDark}
+                onClick={() => selectTheme('dark')}
+                className={isDark ? 'mobile-prefs-segment mobile-prefs-segment-active' : 'mobile-prefs-segment'}
+              >
+                <Moon size={15} aria-hidden="true" />
+                <span>{t('夜间')}</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="mobile-prefs-section">
+            <p className="mobile-prefs-label">{t('强调色')}</p>
+            <div className="mobile-prefs-accent-grid" role="radiogroup" aria-label={t('强调色')}>
+              {accentOptions.map((option) => (
+                <button
+                  key={option.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={accent === option.id}
+                  onClick={() => onChangeAccent?.(option.id)}
+                  className="theme-accent-option"
+                >
+                  <span
+                    className="theme-accent-swatch"
+                    aria-hidden="true"
+                    style={{ backgroundColor: option.color }}
+                  />
+                  <span>{t(option.label)}</span>
+                  {accent === option.id ? <Check size={14} aria-hidden="true" /> : null}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="mobile-prefs-section">
+            <p className="mobile-prefs-label">{t('语言')}</p>
+            <LanguageControl language={language} onChangeLanguage={onChangeLanguage} t={t} />
+          </div>
+        </section>
+      ) : null}
+    </div>
+  )
+}
+
 function BackupReminderBanner({ onExportBackup, onDismiss, t }) {
+  const [detailsOpen, setDetailsOpen] = useState(false)
+
   return (
     <div
       role="status"
-      className="card mb-4 flex flex-wrap items-start justify-between gap-4 border-warning/25 bg-warningSoft/30 p-4"
+      className="card backup-banner mb-4 border-warning/25 bg-warningSoft/30"
     >
-      <div className="flex min-w-0 items-start gap-3">
-        <TriangleAlert size={18} className="mt-0.5 shrink-0 text-warning" aria-hidden="true" />
-        <div className="min-w-0">
-        <p className="text-sm font-semibold text-white">{t('你有尚未备份的数据')}</p>
-          <p className="body-copy mt-1">
-            {t('数据目前只保存在这台设备的浏览器里，换设备、清缓存或重装浏览器都可能导致丢失，建议导出一份 JSON 备份。')}
-          </p>
+      <div className="backup-banner-main">
+        <div className="flex min-w-0 flex-1 items-center gap-2 sm:items-start sm:gap-3">
+          <TriangleAlert size={16} className="shrink-0 text-warning sm:mt-0.5" aria-hidden="true" />
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-1">
+              <p className="truncate text-xs font-semibold text-white sm:text-sm">{t('你有尚未备份的数据')}</p>
+              <button
+                type="button"
+                onClick={() => setDetailsOpen((open) => !open)}
+                aria-expanded={detailsOpen}
+                aria-label={detailsOpen ? t('收起备份说明') : t('展开备份说明')}
+                className="backup-banner-toggle sm:hidden"
+              >
+                {detailsOpen ? <ChevronUp size={14} aria-hidden="true" /> : <ChevronDown size={14} aria-hidden="true" />}
+              </button>
+            </div>
+            <p className={`body-copy mt-1 ${detailsOpen ? 'block text-xs leading-5' : 'hidden sm:block'}`}>
+              {t('数据目前只保存在这台设备的浏览器里，换设备、清缓存或重装浏览器都可能导致丢失，建议导出一份 JSON 备份。')}
+            </p>
+          </div>
         </div>
-      </div>
-      <div className="flex w-full shrink-0 gap-2 sm:w-auto">
-        <button type="button" onClick={onDismiss} className="control-button">
-          {t('稍后再说')}
-        </button>
-        <button type="button" onClick={onExportBackup} className="control-button-primary">
-          <Download size={16} aria-hidden="true" />
-          {t('立即备份')}
-        </button>
+        <div className="backup-banner-actions">
+          <button type="button" onClick={onDismiss} className="control-button backup-banner-btn">
+            {t('稍后再说')}
+          </button>
+          <button type="button" onClick={onExportBackup} className="control-button-primary backup-banner-btn">
+            <Download size={14} className="hidden sm:inline" aria-hidden="true" />
+            {t('立即备份')}
+          </button>
+        </div>
       </div>
     </div>
   )
@@ -278,8 +420,8 @@ export default function Layout({
         <div className="sidebar-brand">
           <div className="brand-mark">DC</div>
           <div className="min-w-0">
-            <p>{t('Personal Console')}</p>
-            <h1>{t('DCA Tracker · VA定投计算器')}</h1>
+            <h1 className="sidebar-brand-title">DCA Tracker</h1>
+            <p className="sidebar-brand-subtitle">{t('VA定投计算器')}</p>
           </div>
         </div>
 
@@ -315,7 +457,7 @@ export default function Layout({
       </aside>
 
       <div className="mobile-topbar">
-        <div className="min-w-0">
+        <div className="min-w-0 shrink-0">
           <h1 className="mobile-page-title">{t(activeItem.label)}</h1>
         </div>
         <div className="mobile-topbar-actions">
@@ -327,27 +469,26 @@ export default function Layout({
             compact
             t={t}
           />
-          <ThemeControl
+          <MobilePreferencesMenu
             theme={theme}
             accent={accent}
             onToggleTheme={onToggleTheme}
             onChangeAccent={onChangeAccent}
-            compact
+            language={language}
+            onChangeLanguage={setLanguage}
             t={t}
           />
-          <LanguageControl language={language} onChangeLanguage={setLanguage} compact t={t} />
           <div className="mobile-release-notice">
             <ReleaseNotice />
           </div>
         </div>
       </div>
 
-      <div className="app-toolbar desktop-release-notice">
-        <ReleaseNotice />
-      </div>
-
       <div className="app-scroll-area">
         <main className="app-content">
+          <div className="app-toolbar desktop-release-notice">
+            <ReleaseNotice />
+          </div>
           {showBackupBanner && (
             <BackupReminderBanner
               onExportBackup={onExportBackup}

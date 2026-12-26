@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { CalendarDays, CheckCircle2, LoaderCircle, RefreshCcw } from 'lucide-react'
+import { CalendarDays, CheckCircle2, LoaderCircle, RefreshCcw, TriangleAlert } from 'lucide-react'
 import { formatNumericInput, toNumberOrFallback } from '../utils/numericInput'
 import { getPeriodicAmount, getSuggestedShares as getDcaSuggestedShares } from '../utils/dcaCalc'
 import {
@@ -190,6 +190,18 @@ export default function OperationPanel({ plan, records, onSaveRecord, onNavigate
     && isWithinBudget
     && currentAssets.every(asset => asset.actualSharesValid)
 
+  const fetchErrorCounts = new Map()
+  currentAssets.forEach((asset) => {
+    if (asset.fetchError) {
+      fetchErrorCounts.set(asset.fetchError, (fetchErrorCounts.get(asset.fetchError) || 0) + 1)
+    }
+  })
+  const sharedFetchErrors = [...fetchErrorCounts.entries()]
+    .filter(([, count]) => count > 1)
+    .map(([message]) => message)
+  const sharedFetchErrorSet = new Set(sharedFetchErrors)
+  const isAnyAssetLoading = currentAssets.some((asset) => asset.loading)
+
   const updateAssetState = (ticker, patch) => {
     setAssetStates((current) =>
       current.map((asset) => (asset.ticker === ticker ? { ...asset, ...patch } : asset)),
@@ -295,69 +307,94 @@ export default function OperationPanel({ plan, records, onSaveRecord, onNavigate
           </button>
         </div>
 
-        <div className="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+        <div className="mt-4 grid grid-cols-2 gap-2.5 xl:grid-cols-4">
           <div className="surface-stat">
             <p className="mini-kicker">{t('计划策略')}</p>
-            <p className="mt-3 text-base font-medium text-white">{t(plan.strategy === 'VA' ? 'VA 定投' : 'DCA 定投')}</p>
-            <p className="mt-2 text-xs text-muted-foreground">{plan.frequency === 'biweekly' ? t('双周执行') : t('月度执行')}</p>
+            <p className="mt-2.5 text-base font-medium text-white">{t(plan.strategy === 'VA' ? 'VA 定投' : 'DCA 定投')}</p>
+            <p className="mt-1.5 text-xs text-muted-foreground">{plan.frequency === 'biweekly' ? t('双周执行') : t('月度执行')}</p>
           </div>
           <div className="surface-stat">
             <p className="mini-kicker">{t('上期记录')}</p>
-            <p className="mt-3 data-value text-xl">{latestRecord ? String(latestRecord.date).slice(0, 10) : '--'}</p>
+            <p className="mt-2.5 data-value text-lg sm:text-xl">{latestRecord ? String(latestRecord.date).slice(0, 10) : '--'}</p>
           </div>
           <div className="surface-stat">
             <p className="mini-kicker">{t('标的数量')}</p>
-            <p className="mt-3 data-value text-xl">{plan.assets.length}</p>
-            <p className="mt-2 text-xs text-muted-foreground">{t('已录入价格 {count}/{total}', { count: pricingReadyCount, total: plan.assets.length })}</p>
+            <p className="mt-2.5 data-value text-lg sm:text-xl">{plan.assets.length}</p>
+            <p className="mt-1.5 text-xs text-muted-foreground">{t('已录入价格 {count}/{total}', { count: pricingReadyCount, total: plan.assets.length })}</p>
           </div>
           <div className="surface-stat">
             <p className="mini-kicker">{isOpenEnded ? t('本期目标') : t('预算模式')}</p>
-            <p className="mt-3 data-value text-xl">
+            <p className="mt-2.5 data-value text-lg sm:text-xl">
               {isOpenEnded ? formatMoney(plan.periodicTarget, plan) : t('固定预算')}
             </p>
           </div>
         </div>
       </div>
 
-      <div className="grid gap-5">
+      {sharedFetchErrors.length ? (
+        <div
+          role="alert"
+          className="operation-shared-error flex flex-wrap items-center justify-between gap-3 rounded-lg border border-negative/30 bg-negative/10 px-4 py-3 text-sm text-negative"
+        >
+          <div className="flex min-w-0 flex-1 items-start gap-2.5">
+            <TriangleAlert size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+            <div className="min-w-0 space-y-0.5">
+              {sharedFetchErrors.map((message) => (
+                <p key={message}>{t(message)}</p>
+              ))}
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => refresh()}
+            disabled={isAnyAssetLoading}
+            className="operation-action-button shrink-0"
+          >
+            {isAnyAssetLoading ? <LoaderCircle size={14} className="animate-spin" /> : <RefreshCcw size={14} />}
+            {isAnyAssetLoading ? t('获取中…') : t('重新获取全部报价')}
+          </button>
+        </div>
+      ) : null}
+
+      <div className="grid gap-4">
         {currentAssets.map((asset) => {
+          const showInlineFetchError = Boolean(asset.fetchError && !sharedFetchErrorSet.has(asset.fetchError))
           return (
             <article
               key={asset.ticker}
-              className="operation-asset-card w-full p-5"
+              className="operation-asset-card w-full p-4"
             >
-              <div className="flex flex-wrap items-start justify-between gap-4">
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-3">
-                    <h3 className="data-value text-[1.5rem] font-semibold tracking-[-0.03em]">{asset.ticker}</h3>
-                    <span className="operation-weight-chip">{Math.round((Number(asset.weight) || 0) * 100)}%</span>
-                  </div>
-                  {asset.name && asset.name.trim().toUpperCase() !== asset.ticker.trim().toUpperCase() ? <p className="mt-2 text-sm text-muted-foreground">{asset.name}</p> : null}
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex min-w-0 flex-wrap items-baseline gap-2.5">
+                  <h3 className="data-value text-[1.28rem] font-semibold tracking-[-0.03em]">{asset.ticker}</h3>
+                  <span className="operation-weight-chip">{Math.round((Number(asset.weight) || 0) * 100)}%</span>
+                  {asset.name && asset.name.trim().toUpperCase() !== asset.ticker.trim().toUpperCase() ? <p className="truncate text-sm text-muted-foreground">{asset.name}</p> : null}
                 </div>
-
               </div>
 
-              <div className="operation-input-grid mt-6">
-                <div className="subtle-panel flex h-full flex-col p-4">
-                  <div className="flex items-center justify-between gap-3">
+              <div className="operation-input-grid mt-3.5">
+                <div className="subtle-panel flex h-full flex-col justify-between p-3.5">
+                  <div>
                     <p className="mini-kicker">{t('价格')}</p>
-
+                    <label className="mt-2.5 block">
+                      <span className="sr-only">{asset.ticker} {t('操作价格')}</span>
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        step="0.01"
+                        value={asset.price}
+                        placeholder="0"
+                        onChange={(event) => {
+                          setManual(canonicalTicker(asset.ticker),event.target.value)
+                        }}
+                        className="operation-field operation-price-field financial-input"
+                      />
+                    </label>
                   </div>
-                  <label className="mt-4 flex-1">
-                    <span className="sr-only">{asset.ticker} {t('操作价格')}</span>
-                    <input
-                      type="text"
-                      inputMode="decimal"
-                      step="0.01"
-                      value={asset.price}
-                      placeholder="0"
-                      onChange={(event) => {
-                        setManual(canonicalTicker(asset.ticker),event.target.value)
-                      }}
-                      className="operation-field operation-price-field financial-input"
-                    />
-                  </label>
-                  <div className="mt-4 subtle-row operation-footer-row">
+                  <div className="mt-3 operation-footer-row operation-price-footer">
+                    <div className="min-w-0 operation-provenance-inline">
+                      <PriceProvenance snapshot={asset.snapshot} holding={asset.holding} compact />
+                    </div>
                     <button
                       type="button"
                       onClick={() => handleAutoFetch(asset.ticker)}
@@ -368,67 +405,68 @@ export default function OperationPanel({ plan, records, onSaveRecord, onNavigate
                       {asset.loading ? t('获取中…') : t('自动获取价格')}
                     </button>
                   </div>
-                  <PriceProvenance snapshot={asset.snapshot} holding={asset.holding} compact/>
-                  {asset.fetchError ? (
-                    <p className="mt-3 rounded-md border border-negative/25 bg-negative/10 px-3 py-2 text-xs leading-5 text-negative">{t(asset.fetchError)}</p>
+                  {showInlineFetchError ? (
+                    <p className="mt-2.5 rounded-md border border-negative/25 bg-negative/10 px-3 py-2 text-xs leading-5 text-negative">{t(asset.fetchError)}</p>
                   ) : null}
                 </div>
 
-                <div className="subtle-panel flex h-full flex-col p-4">
-                  <p className="mini-kicker">{t('实际买入股数')}</p>
-                  <label className="mt-4 flex-1">
-                    <span className="sr-only">{asset.ticker} {t('实际买入股数')}</span>
-                    <input
-                      type="text"
-                      inputMode="decimal"
-                      step="0.01"
-                      aria-invalid={!asset.actualSharesValid}
-                      aria-describedby={!asset.actualSharesValid ? 'shares-error-' + asset.ticker : undefined}
-                      value={asset.actualSharesDisplay}
-                      placeholder="0"
-                      onChange={(event) => updateAssetState(asset.ticker, { actualShares: event.target.value })}
-                      onFocus={(event) => {
-                        if (!asset.hasManualActualShares) {
-                          event.target.select()
-                        }
-                      }}
-                      onBlur={() => {
-                        if (asset.actualSharesInput === null || asset.actualSharesInput === undefined || asset.actualSharesInput === '' || !asset.actualSharesValid) {
-                          return
-                        }
+                <div className="subtle-panel flex h-full flex-col justify-between p-3.5">
+                  <div>
+                    <p className="mini-kicker">{t('实际买入股数')}</p>
+                    <label className="mt-2.5 block">
+                      <span className="sr-only">{asset.ticker} {t('实际买入股数')}</span>
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        step="0.01"
+                        aria-invalid={!asset.actualSharesValid}
+                        aria-describedby={!asset.actualSharesValid ? 'shares-error-' + asset.ticker : undefined}
+                        value={asset.actualSharesDisplay}
+                        placeholder="0"
+                        onChange={(event) => updateAssetState(asset.ticker, { actualShares: event.target.value })}
+                        onFocus={(event) => {
+                          if (!asset.hasManualActualShares) {
+                            event.target.select()
+                          }
+                        }}
+                        onBlur={() => {
+                          if (asset.actualSharesInput === null || asset.actualSharesInput === undefined || asset.actualSharesInput === '' || !asset.actualSharesValid) {
+                            return
+                          }
 
-                        updateAssetState(asset.ticker, {
-                          actualShares: formatNumericInput(asset.actualSharesInput),
-                        })
-                      }}
-                      className="operation-field operation-share-field financial-input"
-                    />
-                  </label>
-                  {!asset.actualSharesValid ? <p id={'shares-error-' + asset.ticker} role="alert" className="mt-2 text-sm text-negative">{t('股数须为非负数，最多两位小数。')}</p> : null}
-                  <div className="mt-4 subtle-row operation-footer-row">
+                          updateAssetState(asset.ticker, {
+                            actualShares: formatNumericInput(asset.actualSharesInput),
+                          })
+                        }}
+                        className="operation-field operation-share-field financial-input"
+                      />
+                    </label>
+                    {!asset.actualSharesValid ? <p id={'shares-error-' + asset.ticker} role="alert" className="mt-2 text-sm text-negative">{t('股数须为非负数，最多两位小数。')}</p> : null}
+                  </div>
+                  <div className="mt-3 subtle-row operation-footer-row">
                     <span className="operation-footer-label">{t('实际投入金额')}</span>
                     <span className="operation-footer-value">{asset.reliable && asset.actualSharesValid?formatMoney(asset.actualAmount, plan):'--'}</span>
                   </div>
                 </div>
               </div>
 
-              <div className="operation-metrics-grid mt-5">
-                <div className="operation-metric-card p-4">
+              <div className="operation-metrics-grid mt-3.5">
+                <div className="operation-metric-card p-3">
                   <p className="operation-metric-label">{plan.strategy === 'VA' ? t('计划内当前市值') : t('当前持仓价值')}</p>
                   <p className="operation-metric-value">{asset.reliable?formatMoney(asset.currentValueBefore, plan):'--'}</p>
                 </div>
 
-                <div className="operation-metric-card p-4">
+                <div className="operation-metric-card p-3">
                   <p className="operation-metric-label">{plan.strategy === 'VA' ? t('本期目标持仓市值') : t('本期固定投入')}</p>
                   <p className="operation-metric-value">{formatMoney(asset.targetValue, plan)}</p>
                 </div>
 
-                <div className="operation-metric-card p-4">
+                <div className="operation-metric-card p-3">
                   <p className="operation-metric-label">{plan.strategy === 'VA' ? t('距目标还需投入') : t('建议买入金额')}</p>
                   <p className="operation-metric-value">{asset.reliable?formatMoney(asset.requiredAmount, plan):'--'}</p>
                 </div>
 
-                <div className="operation-accent-card p-4">
+                <div className="operation-accent-card p-3">
                   <p className="operation-metric-label">{t('建议买入股数')}</p>
                   <p className="operation-metric-value">{asset.suggestedSharesDisplay}</p>
                 </div>
