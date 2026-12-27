@@ -1,18 +1,31 @@
 import { useEffect, useRef, useState } from 'react'
-import { Bell, Check, X } from 'lucide-react'
-import { CURRENT_RELEASE, shouldShowReleaseNotice } from '../utils/releaseNotice'
+import { Bell, Check, ChevronDown, X } from 'lucide-react'
+import {
+  CURRENT_RELEASE,
+  RELEASE_HISTORY,
+  RELEASE_READ_EVENT,
+  shouldShowReleaseNotice,
+} from '../utils/releaseNotice'
 import { loadLastReadReleaseVersion, saveLastReadReleaseVersion } from '../utils/storage'
 import { useI18n } from '../i18n/index.jsx'
 
 const CONTRACT_DURATION_MS = 180
-const RELEASE_READ_EVENT = 'dca-tracker:release-read'
+
+function readHasUnreadRelease() {
+  try {
+    return shouldShowReleaseNotice(loadLastReadReleaseVersion())
+  } catch {
+    return false
+  }
+}
 
 export default function ReleaseNotice() {
   const { t } = useI18n()
   // aria-label="查看版本更新" remains the canonical source label for compatibility.
   const bellRef = useRef(null)
   const panelRef = useRef(null)
-  const [isOpen, setIsOpen] = useState(() => shouldShowReleaseNotice(loadLastReadReleaseVersion()))
+  const [isOpen, setIsOpen] = useState(false)
+  const [hasUnread, setHasUnread] = useState(() => readHasUnreadRelease())
   const [isAcknowledging, setIsAcknowledging] = useState(false)
 
   useEffect(() => {
@@ -42,6 +55,7 @@ export default function ReleaseNotice() {
 
   useEffect(() => {
     const onReleaseRead = () => {
+      setHasUnread(false)
       setIsOpen(false)
       setIsAcknowledging(false)
     }
@@ -56,7 +70,12 @@ export default function ReleaseNotice() {
   }
 
   const acknowledge = () => {
-    saveLastReadReleaseVersion(CURRENT_RELEASE.version)
+    try {
+      saveLastReadReleaseVersion(CURRENT_RELEASE.version)
+    } catch {
+      // Graceful fallback when storage is unavailable.
+    }
+    setHasUnread(false)
     setIsAcknowledging(true)
 
     window.setTimeout(() => {
@@ -78,6 +97,7 @@ export default function ReleaseNotice() {
         className="release-notice-bell"
       >
         <Bell size={18} aria-hidden="true" />
+        {hasUnread ? <span className="release-notice-dot" aria-hidden="true" /> : null}
       </button>
 
       {isOpen ? (
@@ -103,9 +123,36 @@ export default function ReleaseNotice() {
 
           <p className="release-notice-date">{CURRENT_RELEASE.date}</p>
 
-          <ul>
-            {CURRENT_RELEASE.items.map((item) => <li key={item}>{t(item)}</li>)}
+          <ul className="release-notice-highlights">
+            {CURRENT_RELEASE.highlights.map((item) => (
+              <li key={item.id}>
+                <strong>{t(item.title)}</strong>
+                <span>{t(item.summary)}</span>
+              </li>
+            ))}
           </ul>
+
+          {RELEASE_HISTORY.length ? (
+            <details className="release-notice-history">
+              <summary>
+                <span>{t('历史版本记录')}</span>
+                <ChevronDown size={14} aria-hidden="true" />
+              </summary>
+              <div className="release-notice-history-list">
+                {RELEASE_HISTORY.map((entry) => (
+                  <div key={entry.version} className="release-notice-history-entry">
+                    <div className="release-notice-history-meta">
+                      <span>v{entry.version}</span>
+                      <span>{entry.date}</span>
+                    </div>
+                    <ul>
+                      {entry.items.map((item) => <li key={item}>{t(item)}</li>)}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+            </details>
+          ) : null}
 
           <button
             type="button"

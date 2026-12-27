@@ -7,7 +7,7 @@ for (const { width, language } of [{ width: 320, language: 'zh-CN' }, { width: 1
     }
     await page.goto('/')
     if (language === 'en-US') await expect(page.locator('html')).toHaveAttribute('lang', 'en-US')
-    await page.getByRole('button', { name: language === 'en-US' ? 'Read' : '已读', exact: true }).click().catch(() => {})
+    await expect(page.getByRole('dialog')).toHaveCount(0)
     const createName = language === 'en-US' ? 'Create your first plan' : '创建第一份计划'
     const create = width === 320
       ? page.locator('.mobile-topbar button').first()

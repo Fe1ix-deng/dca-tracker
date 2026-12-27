@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test'
 import { healthyPlan, healthyRecord, futureSplit } from '../src/test/fixtures.js'
 const dir='docs/verification/2026-10-26-phase4'
 const K={plans:'dca-tracker:plans',active:'dca-tracker:active-plan-id',plan:'dca-tracker:plan',records:'dca-tracker:records'}
-async function settings(page) { await page.goto('/'); await page.getByRole('button',{name:'设置',exact:true}).filter({visible:true}).first().click(); await expect(page.getByRole('textbox',{name:'名称',exact:true})).toBeVisible() }
+async function settings(page) { await page.goto('/'); const ok = page.getByRole('button', { name: '知道了', exact: true }); if (await ok.isVisible()) await ok.click(); await page.getByRole('button',{name:'设置',exact:true}).filter({visible:true}).first().click(); await expect(page.getByRole('textbox',{name:'名称',exact:true})).toBeVisible() }
 async function draft(page) { await page.getByRole('textbox',{name:'名称',exact:true}).fill('Browser draft');await page.getByRole('button',{name:'添加标的',exact:true}).click();await page.getByRole('textbox',{name:'标的',exact:true}).fill('SPY');await page.getByRole('button',{name:'添加到计划',exact:true}).click() }
 async function evidence(page,testInfo,name) { await page.screenshot({path:`${dir}/${name}.png`,fullPage:false});await testInfo.attach(name,{body:JSON.stringify(await page.evaluate(()=>({active:document.activeElement?.outerHTML,storedPlans:localStorage.getItem('dca-tracker:plans'),url:location.href,viewport:{w:innerWidth,h:innerHeight},overflow:document.documentElement.scrollWidth>innerWidth})),null,2),contentType:'application/json'}) }
 for(const width of [375,1440]) test(`@A ${width}px invalid raw draft and actual first-error focus`,async({page},info)=>{

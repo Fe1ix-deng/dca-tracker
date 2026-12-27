@@ -1,10 +1,11 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import DemoModeBanner from './components/DemoModeBanner'
 import Layout from './components/Layout'
+import ReleaseAnnouncementModal from './components/ReleaseAnnouncementModal'
 import { removePlanState, usePlan } from './hooks/usePlan'
 import { useRecords } from './hooks/useRecords'
 import useTheme from './hooks/useTheme'
-import { clearAll, getBackupStatus, markDataChanged } from './utils/storage'
+import { clearAll, getBackupStatus, loadLastReadReleaseVersion, markDataChanged } from './utils/storage'
 import { downloadBackupJson, rescueRawBackup } from './utils/backup'
 import { savePlanDraft } from './utils/planSaveCoordinator'
 import { persistPlanSave } from './utils/savePlanTransaction'
@@ -14,6 +15,11 @@ import { validatePlanDraft } from './utils/planValidation'
 import { validateAndNormalizeBackup } from './utils/backupSchema'
 import { createDemoDataset, hasDemoPlans, stripDemoData } from './utils/demoPlan'
 import { createNewRoundDraft } from './utils/newRoundDraft'
+import {
+  acknowledgeCurrentRelease,
+  hasRealUserData,
+  shouldAutoOpenReleaseModal,
+} from './utils/releaseNotice'
 import { useLocalDate } from './hooks/useLocalDate'
 import { useI18n } from './i18n/index.jsx'
 import { getPathForTab, getTabFromPath } from './utils/navigation'
@@ -65,12 +71,29 @@ export default function App() {
   const [recoveryRequired, setRecoveryRequired] = useState(false)
   const [pendingPlanDraft, setPendingPlanDraft] = useState(null)
   const [celebrationPlanId, setCelebrationPlanId] = useState(null)
+  const [releaseModalState, setReleaseModalState] = useState(() => {
+    let lastReadVersion = null
+    try {
+      lastReadVersion = loadLastReadReleaseVersion()
+    } catch {
+      lastReadVersion = null
+    }
+    return {
+      hadRealUserDataAtInit: hasRealUserData(plans, records),
+      initialLastReadVersion: lastReadVersion,
+      dismissed: false,
+    }
+  })
   const hasDemo = useMemo(() => hasDemoPlans(plans), [plans])
   const celebrationPlan = useMemo(
     () => (celebrationPlanId ? plans.find((item) => item.id === celebrationPlanId) || null : null),
     [celebrationPlanId, plans],
   )
   const consumePendingDraft = useCallback(() => setPendingPlanDraft(null), [])
+  const handleDismissReleaseModal = useCallback(() => {
+    acknowledgeCurrentRelease()
+    setReleaseModalState((prev) => ({ ...prev, dismissed: true }))
+  }, [])
   const refreshBackupStatus = useCallback(() => {
     setBackupStatus(getBackupStatus())
   }, [])
@@ -155,7 +178,21 @@ export default function App() {
       },
     })
     if (!result.ok) { setRecoveryRequired(true); setSaveFailure(result.error) }
-    else { setRecoveryRequired(false); setSaveFailure('') }
+    else {
+      setRecoveryRequired(false)
+      setSaveFailure('')
+      if (!hasRealUserData(current.plans, current.records) && !nextPlan?.isDemo) {
+        let existingReadVersion = null
+        try {
+          existingReadVersion = loadLastReadReleaseVersion()
+        } catch {
+          existingReadVersion = null
+        }
+        if (!existingReadVersion) {
+          acknowledgeCurrentRelease()
+        }
+      }
+    }
     return result
   }
 
@@ -318,6 +355,14 @@ export default function App() {
     navigateTo('settings')
   }
 
+  const showReleaseAnnouncementModal = !releaseModalState.dismissed && shouldAutoOpenReleaseModal({
+    hadRealUserDataAtInit: releaseModalState.hadRealUserDataAtInit,
+    lastReadVersion: releaseModalState.initialLastReadVersion,
+    hasIntegrityIssue: Boolean(needsRepair || unassignedIssues.length || invalidInitialHoldings),
+    hasStorageError: Boolean(planStorageError || recordStorageError),
+    hasBlockingModal: Boolean(celebrationPlan),
+  })
+
   return (
     <Layout
       activeTab={activeTab}
@@ -374,6 +419,10 @@ export default function App() {
           />
         </Suspense>
       ) : null}
+      <ReleaseAnnouncementModal
+        isOpen={showReleaseAnnouncementModal}
+        onClose={handleDismissReleaseModal}
+      />
     </Layout>
   )
 }
