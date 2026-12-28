@@ -1,5 +1,6 @@
 import { getContributionState } from './contributionSchedule'
 import { downloadFile } from './download'
+import { isPlanCompleted } from './planCompletion'
 
 export const DCA_TOOL_URL = 'https://dca.020023.xyz'
 
@@ -165,7 +166,7 @@ export function buildPlanCalendarIcs({
       ? null
       : Math.max(0, totalPeriods - completedPeriods)
 
-  if (!isOpenEnded && remainingPeriods <= 0) {
+  if (isPlanCompleted(plan, planRecords) || (!isOpenEnded && remainingPeriods <= 0)) {
     return { ok: false, reason: 'plan-completed', content: '', filename: '' }
   }
 

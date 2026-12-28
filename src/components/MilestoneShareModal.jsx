@@ -68,6 +68,7 @@ export default function MilestoneShareModal({
   }
 
   const isCompletion = mode === 'completion' || reportData.isCompleted
+  const isEndedEarly = Boolean(reportData.isEndedEarly)
   const filename = getReportCardFilename({ plan, asOfDate })
 
   const handleDownload = async () => {
@@ -112,11 +113,19 @@ export default function MilestoneShareModal({
             </span>
             <div className="min-w-0">
               <h2 id="milestone-modal-title" className="truncate text-base font-semibold tracking-[-0.02em] text-white sm:text-lg">
-                {isCompletion ? t('恭喜完成本轮定投计划') : t('生成定投战报卡片')}
+                {isEndedEarly
+                  ? t('本轮定投计划已结项')
+                  : isCompletion
+                    ? t('恭喜完成本轮定投计划')
+                    : t('生成定投战报卡片')}
               </h2>
               {isCompletion ? (
                 <p className="mt-0.5 text-xs text-muted-foreground">
-                  {t('你已坚持完成全部 {total} 期纪律执行。', { total: reportData.totalPeriods })}
+                  {isEndedEarly
+                    ? (reportData.isOpenEnded
+                      ? t('已完成 {completed} 期纪律执行，计划已归档结项。', { completed: reportData.completedPeriods })
+                      : t('已完成 {completed} / {total} 期纪律执行，计划已提前结项。', { completed: reportData.completedPeriods, total: reportData.totalPeriods }))
+                    : t('你已坚持完成全部 {total} 期纪律执行。', { total: reportData.totalPeriods })}
                 </p>
               ) : null}
             </div>

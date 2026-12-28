@@ -8,6 +8,7 @@ import { canonicalTicker } from '../utils/planConstraints'
 import PriceProvenance from './PriceProvenance'
 import { getQuoteDisplayState } from '../utils/marketSnapshot'
 import { formatScheduleDate, getContributionState } from '../utils/contributionSchedule'
+import { getPlanCompletionState } from '../utils/planCompletion'
 import { downloadPlanCalendarIcs } from '../utils/calendarIcs'
 import { calculatePortfolioCostBasis } from '../utils/portfolioCost'
 import { calculatePlanXirr } from '../utils/xirr'
@@ -213,10 +214,19 @@ export default function Dashboard({
   const remainingBudget = Math.max(0, getRemainingDeployableBudget(plan, totalInvested))
   const reserveFloor = Math.max(0, totalBudget - deployableBudget)
   const progressRatio = deployableBudget > 0 ? Math.min(totalInvested / deployableBudget, 1) : 0
-  const totalPeriods = Math.max(1, Number(plan.totalPeriods) || 1)
-  const completedPeriods = planRecords.length
+  const completionState = getPlanCompletionState(plan, planRecords)
+  const totalPeriods = completionState.totalPeriods
+  const completedPeriods = completionState.completedPeriods
   const nextPeriodNumber = completedPeriods + 1
-  const nextContributionDate = contributionState.nextDate ? formatScheduleDate(contributionState.nextDate, language) : t(contributionState.status === 'completed' ? '计划已完成' : contributionState.status === 'limited' ? '已达到记录上限' : '日期未知，请检查最近记录')
+  const nextContributionDate = contributionState.nextDate
+    ? formatScheduleDate(contributionState.nextDate, language)
+    : t(completionState.isEndedEarly
+      ? '计划已结项'
+      : contributionState.status === 'completed'
+        ? '计划已完成'
+        : contributionState.status === 'limited'
+          ? '已达到记录上限'
+          : '日期未知，请检查最近记录')
   let consecutivePeriods = 0
   for (let index = planRecords.length - 1; index >= 0; index -= 1) {
     const record = planRecords[index]
@@ -289,7 +299,7 @@ export default function Dashboard({
     },
   ]
 
-  const isPlanCompleted = contributionState.status === 'completed'
+  const isPlanCompleted = completionState.isCompleted || contributionState.status === 'completed'
   const reportCardData = buildReportCardData({
     plan,
     records: planRecords,
@@ -320,6 +330,9 @@ export default function Dashboard({
     <section className="section-shell">
       {isPlanCompleted ? (
         <PlanCompletionBanner
+          isEndedEarly={completionState.isEndedEarly}
+          isOpenEnded={completionState.isOpenEnded}
+          completedPeriods={completedPeriods}
           totalPeriods={totalPeriods}
           onOpenReportCard={() => setShareModalState({ open: true, mode: 'completion', planId: currentPlanId })}
           onStartNewRound={onStartNewRound ? () => onStartNewRound(plan) : undefined}
@@ -372,7 +385,13 @@ export default function Dashboard({
             <div className="dashboard-action-facts">
               <div className="subtle-row">
                 <span>{t('下一期')}</span>
-                <span className="data-subtle">{t('第 {period} 期', { period: nextPeriodNumber })}</span>
+                <span className="data-subtle">
+                  {completionState.isEndedEarly
+                    ? t('已结项')
+                    : isPlanCompleted
+                      ? t('已完成')
+                      : t('第 {period} 期', { period: nextPeriodNumber })}
+                </span>
               </div>
               <div className="subtle-row">
                 <span>{t('预计日期')}</span>

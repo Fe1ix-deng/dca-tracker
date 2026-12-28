@@ -1,3 +1,5 @@
+import { isPlanEndedEarly, isPlanNaturallyCompleted } from './planCompletion'
+
 const DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/
 
 function parseDateParts(value) {
@@ -90,7 +92,8 @@ export function getContributionState({ plan, records = [], today } = {}) {
   const planRecords = (Array.isArray(records) ? records : []).filter(record => record.planId === plan.id)
   if (planRecords.length >= 5000) return { status: 'limited', nextDate: null, nextPeriod: null, reason: 'record-capacity' }
   const completedPeriods = planRecords.length
-  if (!openEnded && completedPeriods >= totalPeriods) return { status: 'completed', nextDate: null, nextPeriod: null, reason: 'fixed-complete' }
+  if (isPlanNaturallyCompleted(plan, planRecords)) return { status: 'completed', nextDate: null, nextPeriod: null, reason: 'fixed-complete' }
+  if (isPlanEndedEarly(plan, planRecords)) return { status: 'completed', nextDate: null, nextPeriod: null, reason: 'ended-early' }
   const latest = planRecords.slice().sort((a, b) => Number(b.periodIndex) - Number(a.periodIndex))[0]
   const latestDate = latest ? parseDateParts(latest.date) : null
   if (latest && !latestDate) return { status: 'unknown', nextDate: null, nextPeriod: completedPeriods + 1, reason: 'invalid-latest-date' }

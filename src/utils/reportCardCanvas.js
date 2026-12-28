@@ -1,4 +1,5 @@
 import { formatMoney, formatSignedMoney } from './money'
+import { getPlanCompletionState } from './planCompletion'
 
 export const REPORT_CARD_WIDTH = 540
 export const REPORT_CARD_HEIGHT = 720
@@ -59,14 +60,16 @@ export function buildReportCardData({
 
   const firstRecord = planRecords[0] || null
   const latestRecord = planRecords[planRecords.length - 1] || null
-  const isOpenEnded = plan?.budgetMode === 'open-ended'
-  const totalPeriods = Math.max(1, Number(plan?.totalPeriods) || 1)
-  const completedPeriods = planRecords.length
-  const isCompleted = contributionState?.status === 'completed'
-    || (!isOpenEnded && completedPeriods >= totalPeriods)
+  const completionState = getPlanCompletionState(plan, planRecords)
+  const isOpenEnded = completionState.isOpenEnded
+  const totalPeriods = completionState.totalPeriods
+  const completedPeriods = completionState.completedPeriods
+  const isEndedEarly = completionState.isEndedEarly
+  const isNaturallyCompleted = completionState.isNaturallyCompleted
+  const isCompleted = completionState.isCompleted || contributionState?.status === 'completed'
 
   const startDate = firstRecord ? String(firstRecord.date || '').slice(0, 10) : ''
-  const endDate = latestRecord ? String(latestRecord.date || '').slice(0, 10) : ''
+  const endDate = completionState.endedAt || (latestRecord ? String(latestRecord.date || '').slice(0, 10) : '')
   const startMs = parseDateMs(startDate)
   const endMs = parseDateMs(asOfDate) ?? parseDateMs(endDate)
   const spanDays = startMs !== null && endMs !== null
@@ -104,6 +107,9 @@ export function buildReportCardData({
     frequency: plan?.frequency === 'biweekly' ? 'biweekly' : 'monthly',
     isOpenEnded,
     isCompleted,
+    isEndedEarly,
+    isNaturallyCompleted,
+    endedAt: completionState.endedAt,
     completedPeriods,
     totalPeriods,
     startDate,
@@ -146,19 +152,27 @@ export function getReportCardVisibleFields(data, {
     ? (isEnglish ? 'A-Share' : 'A股')
     : (isEnglish ? 'US Equity' : '美股')
 
-  const badgeText = data.isCompleted
-    ? (isEnglish ? 'PLAN COMPLETED' : '计划圆满完成')
-    : (isEnglish ? `MILESTONE · PERIOD ${data.completedPeriods}` : `阶段战报 · 第 ${data.completedPeriods} 期`)
+  const badgeText = data.isEndedEarly
+    ? (data.isOpenEnded
+      ? (isEnglish ? `PLAN ARCHIVED · ${data.completedPeriods}P` : `阶段结项 · 累计 ${data.completedPeriods} 期`)
+      : (isEnglish ? `ENDED EARLY · ${data.completedPeriods}/${data.totalPeriods}` : `提前结项 · 第 ${data.completedPeriods} / ${data.totalPeriods} 期`))
+    : data.isCompleted
+      ? (isEnglish ? 'PLAN COMPLETED' : '计划圆满完成')
+      : (isEnglish ? `MILESTONE · PERIOD ${data.completedPeriods}` : `阶段战报 · 第 ${data.completedPeriods} 期`)
 
   const title = showPlanName
     ? (data.planName || (isEnglish ? 'My DCA Portfolio' : '我的定投计划'))
     : (isEnglish ? 'Disciplined DCA Report' : '定投执行战报')
 
-  const progressText = data.isOpenEnded
-    ? (isEnglish ? `${data.completedPeriods} periods completed` : `已坚持 ${data.completedPeriods} 期`)
-    : (isEnglish
-      ? `${data.completedPeriods} / ${data.totalPeriods} periods`
-      : `已坚持 ${data.completedPeriods} / ${data.totalPeriods} 期`)
+  const progressText = data.isEndedEarly
+    ? (data.isOpenEnded
+      ? (isEnglish ? `Archived · ${data.completedPeriods} periods` : `阶段结项 · 累计 ${data.completedPeriods} 期`)
+      : (isEnglish ? `Ended early · ${data.completedPeriods} / ${data.totalPeriods}` : `提前结项 · 第 ${data.completedPeriods} / ${data.totalPeriods} 期`))
+    : data.isOpenEnded
+      ? (isEnglish ? `${data.completedPeriods} periods completed` : `已坚持 ${data.completedPeriods} 期`)
+      : (isEnglish
+        ? `${data.completedPeriods} / ${data.totalPeriods} periods`
+        : `已坚持 ${data.completedPeriods} / ${data.totalPeriods} 期`)
 
   const spanText = data.startDate
     ? `${formatCompactDate(data.startDate)} — ${formatCompactDate(data.endDate)}${data.spanDays ? (isEnglish ? ` · ${data.spanDays}d` : ` · ${data.spanDays} 天`) : ''}`
@@ -392,7 +406,7 @@ export function renderReportCardToCanvas(canvas, data, {
   ctx.fillText(truncateText(ctx, leftPillText, leftPillW - 20), pad + 12, y + 14.5)
 
   const rightPillText = view.badgeText
-  const rightPillW = Math.min(220, ctx.measureText(rightPillText).width + 24)
+  const rightPillW = Math.min(236, ctx.measureText(rightPillText).width + 24)
   const rightPillX = width - pad - rightPillW
   drawRoundedRect(ctx, rightPillX, y, rightPillW, 28, 14)
   ctx.fillStyle = data.isCompleted ? palette.badgeDoneBg : palette.badgeBg
@@ -413,12 +427,12 @@ export function renderReportCardToCanvas(canvas, data, {
   y += 38
   ctx.font = `500 13px ${FONT_SANS}`
   ctx.fillStyle = palette.textSecondary
-  ctx.fillText(view.spanText, pad, y)
+  ctx.fillText(truncateText(ctx, view.spanText, innerWidth * 0.56), pad, y)
 
   ctx.textAlign = 'right'
   ctx.fillStyle = palette.textPrimary
   ctx.font = `600 13px ${FONT_SANS}`
-  ctx.fillText(view.progressText, width - pad, y)
+  ctx.fillText(truncateText(ctx, view.progressText, innerWidth * 0.42), width - pad, y)
   ctx.textAlign = 'left'
 
   y += 12

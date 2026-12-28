@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { CalendarDays, CheckCircle2, LoaderCircle, RefreshCcw, TriangleAlert } from 'lucide-react'
+import { CalendarDays, CheckCircle2, Flag, LoaderCircle, RefreshCcw, RotateCcw, TriangleAlert } from 'lucide-react'
 import { formatNumericInput, toNumberOrFallback } from '../utils/numericInput'
 import { getPeriodicAmount, getSuggestedShares as getDcaSuggestedShares } from '../utils/dcaCalc'
 import {
@@ -18,6 +18,7 @@ import { formatPrice, normalizePriceInput, roundPrice } from '../utils/marketPre
 import { formatMoney, roundToTwo } from '../utils/money'
 import { useI18n } from '../i18n/index.jsx'
 import { createUuid } from '../utils/ids'
+import { getPlanCompletionState } from '../utils/planCompletion'
 
 const decisionOptions = [
   { value: 'normal', label: '正常执行' },
@@ -94,9 +95,11 @@ export default function OperationPanel({ plan, records, onSaveRecord, onNavigate
     )
   }
 
+  const completionState = getPlanCompletionState(plan, records)
   const rawCurrentPeriod = Math.max(Number(plan.currentPeriod) || 0, 0)
-  const totalPeriods = Math.max(1, Number(plan.totalPeriods) || 1)
-  const isPlanComplete = !isOpenEnded && rawCurrentPeriod >= totalPeriods
+  const totalPeriods = completionState.totalPeriods
+  const isEndedEarly = completionState.isEndedEarly
+  const isPlanComplete = completionState.isCompleted || (!isOpenEnded && rawCurrentPeriod >= totalPeriods)
   const currentPeriod = isOpenEnded
     ? rawCurrentPeriod
     : Math.min(rawCurrentPeriod, totalPeriods - 1)
@@ -274,11 +277,15 @@ export default function OperationPanel({ plan, records, onSaveRecord, onNavigate
           <div className="min-w-0">
             <p className="label">{t('本期操作')}</p>
             <h2 className="section-title">
-              {isOpenEnded
-                ? t('第 {period} 期 · 长期执行中', { period: currentPeriod + 1 })
-                : isPlanComplete
-                  ? t('已完成 {periods} / {total} 期', { periods: totalPeriods, total: totalPeriods })
-                  : t('第 {period} 期 / 共 {total} 期', { period: currentPeriod + 1, total: totalPeriods })}
+              {isEndedEarly
+                ? (isOpenEnded
+                  ? t('已结项 · 共 {periods} 期', { periods: completionState.completedPeriods })
+                  : t('已提前结项 · {periods} / {total} 期', { periods: completionState.completedPeriods, total: totalPeriods }))
+                : isOpenEnded
+                  ? t('第 {period} 期 · 长期执行中', { period: currentPeriod + 1 })
+                  : isPlanComplete
+                    ? t('已完成 {periods} / {total} 期', { periods: totalPeriods, total: totalPeriods })
+                    : t('第 {period} 期 / 共 {total} 期', { period: currentPeriod + 1, total: totalPeriods })}
             </h2>
           </div>
 
@@ -331,6 +338,39 @@ export default function OperationPanel({ plan, records, onSaveRecord, onNavigate
         </div>
       </div>
 
+      {isEndedEarly ? (
+        <section aria-label={t('该计划已结项')} className="card p-6 text-center">
+          <div className="mx-auto flex max-w-xl flex-col items-center">
+            <span className="milestone-modal-icon milestone-modal-icon-done" aria-hidden="true">
+              <Flag size={18} />
+            </span>
+            <h3 className="mt-4 text-lg font-semibold tracking-[-0.02em] text-white">
+              {t('该计划已结项')}
+            </h3>
+            <p className="body-copy mt-2">
+              {t('后续定投提醒与期数推进已停止，所有历史记录与持仓数据均完整保留。如需继续投入，可前往设置页恢复定投。')}
+            </p>
+            <div className="mt-6 flex w-full flex-wrap items-center justify-center gap-3">
+              <button
+                type="button"
+                onClick={() => onNavigate?.('dashboard')}
+                className="control-button"
+              >
+                {t('查看总览')}
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigate?.('settings')}
+                className="control-button-primary"
+              >
+                <RotateCcw size={15} aria-hidden="true" />
+                <span>{t('去设置恢复定投')}</span>
+              </button>
+            </div>
+          </div>
+        </section>
+      ) : (
+      <>
       {sharedFetchErrors.length ? (
         <div
           role="alert"
@@ -554,6 +594,8 @@ export default function OperationPanel({ plan, records, onSaveRecord, onNavigate
           </button>
         </div>
       </div>
+      </>
+      )}
     </section>
   )
 }

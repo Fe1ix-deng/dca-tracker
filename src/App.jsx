@@ -15,6 +15,7 @@ import { validatePlanDraft } from './utils/planValidation'
 import { validateAndNormalizeBackup } from './utils/backupSchema'
 import { createDemoDataset, hasDemoPlans, stripDemoData } from './utils/demoPlan'
 import { createNewRoundDraft } from './utils/newRoundDraft'
+import { endPlanEarly, resumePlan } from './utils/planCompletion'
 import {
   acknowledgeCurrentRelease,
   hasRealUserData,
@@ -262,6 +263,52 @@ export default function App() {
     return commitPersistedState({ plans: nextPlans, activePlanId: nextActivePlanId, plan: nextPlan, records: nextRecords }, 'settings')
   }
 
+  const handleEndPlanEarly = (planId) => {
+    const targetPlan = plans.find((item) => item.id === planId)
+    if (!targetPlan) {
+      return { ok: false, error: '未找到要结项的计划。' }
+    }
+
+    const ended = endPlanEarly(targetPlan, records, { asOfDate })
+    if (!ended.ok) {
+      return {
+        ok: false,
+        error: ended.reason === 'no-records'
+          ? '至少记录 1 期后可提前结项'
+          : '当前计划已处于完成或结项状态。',
+      }
+    }
+
+    const nextPlans = plans.map((item) => (item.id === planId ? ended.plan : item))
+    const result = commitPersistedState(
+      { plans: nextPlans, activePlanId: planId, plan: ended.plan, records },
+      'dashboard',
+    )
+    if (result.ok) {
+      setCelebrationPlanId(planId)
+    }
+    return result
+  }
+
+  const handleResumePlan = (planId) => {
+    const targetPlan = plans.find((item) => item.id === planId)
+    if (!targetPlan) {
+      return { ok: false, error: '未找到要恢复的计划。' }
+    }
+
+    const resumed = resumePlan(targetPlan)
+    if (!resumed.ok) {
+      return { ok: false, error: '当前计划未处于提前结项状态。' }
+    }
+
+    const nextPlans = plans.map((item) => (item.id === planId ? resumed.plan : item))
+    const result = commitPersistedState({ plans: nextPlans, activePlanId: planId, plan: resumed.plan, records })
+    if (result.ok && celebrationPlanId === planId) {
+      setCelebrationPlanId(null)
+    }
+    return result
+  }
+
   const handleEditRecord = (updatedRecord) => {
     const { nextPlan, nextRecords } = rebuildStateAfterRecordEdit(plan, records, updatedRecord)
     if (!nextPlan) {
@@ -396,6 +443,8 @@ export default function App() {
           onSaveRecord={handleSaveRecord}
           onDeleteRecord={handleDeleteRecord}
           onDeletePlan={handleDeletePlan}
+          onEndPlanEarly={handleEndPlanEarly}
+          onResumePlan={handleResumePlan}
           onEditRecord={handleEditRecord}
           onImportBackup={handleImportBackup}
           onClearAllData={handleClearAllData}

@@ -4,6 +4,7 @@ import { estimateTargetYield } from '../utils/yieldEstimator'
 import { normalizeDate, normalizeSplitEvents, parseSplitRatio } from '../utils/stockSplits'
 import { formatMoney, getCurrency } from '../utils/money'
 import BackupImportButton from './BackupImportButton'
+import PlanCompletionSection from './PlanCompletionSection'
 import { useI18n } from '../i18n/index.jsx'
 import { createUuid } from '../utils/ids'
 import { validatePlanDraft } from '../utils/planValidation'
@@ -144,7 +145,7 @@ function rowForm(source) {
   return { ...normalized, assets: normalized.assets.map(asset => ({ ...asset, draftRowId: createUuid() })) }
 }
 
-export default function Settings({ plan, plans = [], records = [], assetIntegrity, persistenceError, onSavePlan, onNavigate, onClearAllData, onImportBackup, onDeletePlan, pendingPlanDraft = null, onConsumePendingDraft }) {
+export default function Settings({ plan, plans = [], records = [], assetIntegrity, persistenceError, onSavePlan, onNavigate, onClearAllData, onImportBackup, onDeletePlan, onEndPlanEarly, onResumePlan, pendingPlanDraft = null, onConsumePendingDraft }) {
   const { t } = useI18n()
   const [form, setForm] = useState(() => rowForm(plan))
   const [hasSubmitted, setHasSubmitted] = useState(false)
@@ -1024,6 +1025,16 @@ export default function Settings({ plan, plans = [], records = [], assetIntegrit
           </button>
 
           <BackupImportButton onImportBackup={onImportBackup} className="control-button w-full" />
+
+          {editingPlanId && plan ? (
+            <PlanCompletionSection
+              plan={plan}
+              records={records}
+              disabled={isSaving}
+              onEndPlanEarly={onEndPlanEarly}
+              onResumePlan={onResumePlan}
+            />
+          ) : null}
 
           <button
             type="button"

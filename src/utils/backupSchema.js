@@ -1,6 +1,7 @@
 import { normalizeMarket, roundPrice } from './marketPrecision'
 import { parseExecutionDate } from './executionDate'
 import { inspectAssetIntegrity } from './assetIntegrity'
+import { sanitizePlanCompletionFields } from './planCompletion'
 
 import { BACKUP_LIMITS, TICKER_RE } from './planConstraints'
 export { BACKUP_LIMITS } from './planConstraints'
@@ -52,7 +53,19 @@ export function normalizePlan(plan, index = 0) {
   const currentPeriod = integerBound(plan.currentPeriod, `plans[${index}].currentPeriod`, 0)
   const reserveRatio = finiteNonNegative(plan.reserveRatio, `plans[${index}].reserveRatio`, budgetMode === 'open-ended' ? 0 : 0.2)
   if (reserveRatio > 0.3) fail(`plans[${index}].reserveRatio`, '必须在 0 到 0.3 之间')
-  return { ...plan, id: plan.id.trim(), market, budgetMode, totalPeriods, currentPeriod, targetAnnualReturn: finiteReturn(plan.targetAnnualReturn, `plans[${index}].targetAnnualReturn`), reserveRatio: budgetMode === 'open-ended' ? 0 : reserveRatio, totalBudget: finiteNonNegative(plan.totalBudget, `plans[${index}].totalBudget`), periodicTarget: finiteNonNegative(plan.periodicTarget, `plans[${index}].periodicTarget`), assets: normalizedAssets }
+  if (plan.endedEarly !== undefined && typeof plan.endedEarly !== 'boolean') {
+    fail(`plans[${index}].endedEarly`, '必须是布尔值')
+  }
+  const hasEndedAt = plan.endedAt !== undefined && plan.endedAt !== null && plan.endedAt !== ''
+  const normalizedEndedAt = hasEndedAt ? parseExecutionDate(plan.endedAt) : null
+  if (hasEndedAt && !normalizedEndedAt) {
+    fail(`plans[${index}].endedAt`, '必须是有效的结束日期')
+  }
+  const { endedEarly: _rawEndedEarly, endedAt: _rawEndedAt, ...basePlan } = plan
+  const completionFields = plan.endedEarly === true
+    ? (normalizedEndedAt ? { endedEarly: true, endedAt: normalizedEndedAt } : { endedEarly: true })
+    : {}
+  return { ...basePlan, ...completionFields, id: plan.id.trim(), market, budgetMode, totalPeriods, currentPeriod, targetAnnualReturn: finiteReturn(plan.targetAnnualReturn, `plans[${index}].targetAnnualReturn`), reserveRatio: budgetMode === 'open-ended' ? 0 : reserveRatio, totalBudget: finiteNonNegative(plan.totalBudget, `plans[${index}].totalBudget`), periodicTarget: finiteNonNegative(plan.periodicTarget, `plans[${index}].periodicTarget`), assets: normalizedAssets }
 }
 
 export function normalizeRecord(record, index, planById) {
@@ -87,7 +100,13 @@ export function validateAndNormalizeBackup(payload) {
   plans.forEach((plan, index) => { if (ids.has(plan.id)) fail(`plans[${index}].id`, '计划 ID 重复'); ids.add(plan.id) })
   const planById = new Map(plans.map((plan) => [plan.id, plan]))
   const records = rawRecords.map((record, index) => normalizeRecord(record, index, planById))
-  const activePlanId = payload.activePlanId == null ? plans[0]?.id || null : String(payload.activePlanId)
-  if (activePlanId && !planById.has(activePlanId)) fail('activePlanId', '必须对应导入的计划')
-  return { plans, plan: plans[0] || null, activePlanId, records }
+  const recordCountsByPlan = new Map()
+  records.forEach((record) => {
+    recordCountsByPlan.set(record.planId, (recordCountsByPlan.get(record.planId) || 0) + 1)
+  })
+  const sanitizedPlans = plans.map((plan) => sanitizePlanCompletionFields(plan, recordCountsByPlan.get(plan.id) || 0))
+  const sanitizedPlanById = new Map(sanitizedPlans.map((plan) => [plan.id, plan]))
+  const activePlanId = payload.activePlanId == null ? sanitizedPlans[0]?.id || null : String(payload.activePlanId)
+  if (activePlanId && !sanitizedPlanById.has(activePlanId)) fail('activePlanId', '必须对应导入的计划')
+  return { plans: sanitizedPlans, plan: sanitizedPlans[0] || null, activePlanId, records }
 }

@@ -4,6 +4,7 @@ import { getCreatedLocalDate, getLocalDate, parseExecutionDate } from './executi
 import { roundPrice } from './marketPrecision'
 import { roundToTwo } from './money'
 import { canonicalTicker } from './planConstraints'
+import { sanitizePlanCompletionFields } from './planCompletion'
 import { adjustAssetForSplit, adjustHoldingForSplit, getSplitFactor, getSplitFactorBetween, normalizeSplitEvents } from './stockSplits'
 import { calcAllTargets, getRequiredInvestment, getSuggestedShares as getVaSuggestedShares, getTrackedShares } from './vaCalc'
 import { inspectValuationBasis, resolveHolding } from './valuation'
@@ -182,7 +183,7 @@ export function rebuildPlanState(plan, records, sourceRecords = records, { asOfD
     }
   })
 
-  const nextPlan = {
+  const nextPlan = sanitizePlanCompletionFields({
     ...plan,
     currentPeriod: rebuiltPlanRecords.length,
     assets: plan.assets.map((asset) => ({
@@ -193,7 +194,7 @@ export function rebuildPlanState(plan, records, sourceRecords = records, { asOfD
       initialAverageCost: roundPrice(initialAverageCostMap.get(canonicalTicker(asset.ticker))?.averageCost || 0, plan),
       currentShares: resolveHolding({ plan: { ...plan, assets: plan.assets.map(a => ({ ...a, initialSharesOriginal: initialSharesMap.get(canonicalTicker(a.ticker)) })) }, records, ticker: asset.ticker, asOfDate }).shares ?? asset.currentShares,
     })),
-  }
+  }, rebuiltPlanRecords.length)
 
   const nextRecords = [...otherRecords, ...rebuiltPlanRecords].sort((left, right) => {
     if (left.planId === right.planId) {

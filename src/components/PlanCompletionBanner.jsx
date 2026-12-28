@@ -2,11 +2,26 @@ import { Award, RotateCcw, Share2 } from 'lucide-react'
 import { useI18n } from '../i18n/index.jsx'
 
 export default function PlanCompletionBanner({
+  isEndedEarly = false,
+  isOpenEnded = false,
+  completedPeriods = 0,
   totalPeriods,
   onOpenReportCard,
   onStartNewRound,
 }) {
   const { t } = useI18n()
+
+  const title = isEndedEarly
+    ? t('本轮定投计划已结项')
+    : t('本轮定投计划已圆满完成')
+
+  const description = isEndedEarly
+    ? (isOpenEnded
+      ? t('已手动结项 · 共完成 {completed} 期，历史记录与持仓已完整保留。', { completed: completedPeriods })
+      : t('已提前结项 · 共完成 {completed} / {total} 期，历史记录与持仓已完整保留。', { completed: completedPeriods, total: totalPeriods }))
+    : t('已完成全部 {total} 期执行，历史记录已完整保留。', { total: totalPeriods })
+
+  const reportButtonLabel = isEndedEarly ? t('查看战报卡片') : t('生成完成战报')
 
   return (
     <section
@@ -20,10 +35,10 @@ export default function PlanCompletionBanner({
           </span>
           <div className="min-w-0">
             <p className="text-sm font-semibold text-white sm:text-base">
-              {t('本轮定投计划已圆满完成')}
+              {title}
             </p>
             <p className="mt-1 text-xs text-muted-foreground sm:text-sm">
-              {t('已完成全部 {total} 期执行，历史记录已完整保留。', { total: totalPeriods })}
+              {description}
             </p>
           </div>
         </div>
@@ -35,7 +50,7 @@ export default function PlanCompletionBanner({
             className="control-button"
           >
             <Share2 size={15} aria-hidden="true" />
-            <span>{t('生成完成战报')}</span>
+            <span>{reportButtonLabel}</span>
           </button>
           {onStartNewRound ? (
             <button
