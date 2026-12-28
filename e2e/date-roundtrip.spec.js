@@ -15,7 +15,7 @@ async function runRoundTrip(page, info, timezone, splitEvents = []) {
   await seed(page, plan)
   await page.route('**/api/quotes?**', route => route.fulfill({ json: { quotes: { SPY: { price: 120 } } } }))
   await page.goto('/')
-  await page.getByRole('button', { name: '知道了', exact: true }).click().catch(() => {})
+  await page.getByRole('button', { name: '知道了', exact: true }).click({ timeout: 500 }).catch(() => {})
   await page.getByRole('button', { name: '本期操作', exact: true }).filter({ visible: true }).first().click()
   await expect(page.getByRole('textbox', { name: 'SPY 操作价格' })).toHaveValue('120')
   await page.getByRole('textbox', { name: 'SPY 实际买入股数' }).fill('2.5')
