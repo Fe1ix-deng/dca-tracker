@@ -28,12 +28,6 @@ function getOutcomeBadge(outcome) {
   return { label: '两者持平', toneClass: 'va-benchmark-badge-neutral', textTone: 'text-white' }
 }
 
-function getSourceNote(priceSourceKind) {
-  if (priceSourceKind === 'live') return '含最新参考价估算'
-  if (priceSourceKind === 'mixed') return '含混合来源参考价估算'
-  return '基于历史记录价估算'
-}
-
 export default function VaBenchmarkCard({ benchmark, plan }) {
   const { t } = useI18n()
 
@@ -57,7 +51,6 @@ export default function VaBenchmarkCard({ benchmark, plan }) {
   }
 
   const outcome = getOutcomeBadge(benchmark.outcome)
-  const sourceNote = t(getSourceNote(benchmark.priceSourceKind))
   const costSummary =
     benchmark.portfolioCostChangePct !== null && Number.isFinite(benchmark.portfolioCostChangePct)
       ? t('综合成本 {change}', { change: formatSignedPercent(benchmark.portfolioCostChangePct) })
@@ -73,7 +66,6 @@ export default function VaBenchmarkCard({ benchmark, plan }) {
           <span className={`va-benchmark-badge ${outcome.toneClass}`}>
             {t(outcome.label)}
           </span>
-          <span className="text-xs text-muted-foreground">{sourceNote}</span>
         </div>
       </div>
 
@@ -111,16 +103,6 @@ export default function VaBenchmarkCard({ benchmark, plan }) {
           </div>
         </div>
       </div>
-
-      <p className="va-benchmark-footer mt-3 text-[11px] leading-4 text-muted-foreground sm:text-xs">
-        {t('假设将累计投入按期等额买入同标的测算（共 {periods} 期，每期 {installment}）。', {
-          periods: benchmark.periodCount,
-          installment: formatMoney(benchmark.installmentPerPeriod, plan),
-        })}
-        {benchmark.skippedPausedCount > 0
-          ? ` ${t('已排除 {count} 个暂停期。', { count: benchmark.skippedPausedCount })}`
-          : ''}
-      </p>
     </article>
   )
 }

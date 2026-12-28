@@ -26,9 +26,9 @@ function formatDate(value) {
 }
 
 function getTagClass(tag) {
-  if (tag === 'normal') return 'badge-info'
+  if (tag === 'normal') return 'badge-neutral'
   if (tag === 'underweight') return 'badge-warning'
-  if (tag === 'paused') return 'badge-neutral'
+  if (tag === 'paused') return 'badge-warning'
   return 'badge-neutral'
 }
 
@@ -350,12 +350,36 @@ export default function History({ plan, records, onDeleteRecord, onEditRecord, o
             const expanded = expandedId === record.id
             const editing = editingId === record.id && editDraft
 
+            const toggleExpanded = () => {
+              if (editing) return
+              setExpandedId(expanded ? '' : record.id)
+            }
+
             return (
-              <article key={record.id} className="timeline-card">
-                <div className="flex flex-wrap items-start justify-between gap-4">
-                  <div className="min-w-0 flex-1">
+              <article key={record.id} className={editing ? 'timeline-card timeline-card-editing' : 'timeline-card'}>
+                <div
+                  className={`timeline-card-header flex flex-wrap items-start justify-between gap-4 ${editing ? '' : 'cursor-pointer'}`}
+                  onClick={toggleExpanded}
+                >
+                  <div
+                    className="timeline-card-trigger min-w-0 flex-1"
+                    role={editing ? undefined : 'button'}
+                    tabIndex={editing ? undefined : 0}
+                    aria-expanded={editing ? undefined : expanded}
+                    onKeyDown={(event) => {
+                      if (editing || event.target !== event.currentTarget) return
+                      if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault()
+                        toggleExpanded()
+                      }
+                    }}
+                  >
                     <div className="flex flex-wrap items-center gap-3">
-                      <h3 className="text-[1.02rem] font-semibold tracking-[-0.02em] text-white">{t('第 {period} 期', { period: record.periodIndex + 1 })}</h3>
+                      <h3 className="text-[1.02rem] font-semibold tracking-[-0.02em] text-white">
+                        {editing
+                          ? t('编辑第 {period} 期', { period: record.periodIndex + 1 })
+                          : t('第 {period} 期', { period: record.periodIndex + 1 })}
+                      </h3>
                       <span className="data-subtle text-sm">{formatDate(record.date)}</span>
                       <span className={getTagClass(record.tag)}>
                         {getFilterLabel(record.tag, t)}
@@ -385,7 +409,10 @@ export default function History({ plan, records, onDeleteRecord, onEditRecord, o
                   <div className="history-card-actions flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto">
                     <button
                       type="button"
-                      onClick={() => setExpandedId(expanded ? '' : record.id)}
+                      onClick={(event) => {
+                        event.stopPropagation()
+                        setExpandedId(expanded ? '' : record.id)
+                      }}
                       className="control-button"
                     >
                       {expanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
@@ -393,7 +420,10 @@ export default function History({ plan, records, onDeleteRecord, onEditRecord, o
                     </button>
                     <button
                       type="button"
-                      onClick={() => startEditing(record)}
+                      onClick={(event) => {
+                        event.stopPropagation()
+                        startEditing(record)
+                      }}
                       className="control-button-positive"
                     >
                       <Pencil size={16} />
@@ -402,7 +432,10 @@ export default function History({ plan, records, onDeleteRecord, onEditRecord, o
                     <div className="history-record-danger-group">
                       <button
                         type="button"
-                        onClick={() => handleDelete(record)}
+                        onClick={(event) => {
+                          event.stopPropagation()
+                          handleDelete(record)
+                        }}
                         className="control-button-danger"
                       >
                         <Trash2 size={15} />
@@ -414,9 +447,6 @@ export default function History({ plan, records, onDeleteRecord, onEditRecord, o
 
                 {editing ? (
                   <div className="mt-5 border-t border-white/[0.06] pt-5">
-                    <div className="mb-4 rounded-md border border-accent/20 bg-accent/10 px-3 py-2 text-sm text-textSoft">
-                      {t('正在编辑第 {period} 期记录，保存后会自动重新计算后续持仓与资金进度。', { period: record.periodIndex + 1 })}
-                    </div>
                     <div className="grid gap-4 xl:grid-cols-2">
                       {record.assets.map((asset) => {
                         const draftAsset = editDraft.assets.find((item) => item.ticker === asset.ticker) || {
@@ -536,7 +566,6 @@ export default function History({ plan, records, onDeleteRecord, onEditRecord, o
                           <div className="flex flex-wrap items-start justify-between gap-4">
                             <div>
                               <p className="data-value text-base">{asset.ticker}</p>
-                              <p className="mt-1 text-xs text-muted-foreground">{t('价格来源：')}{asset.priceSource === 'auto' ? t('自动') : t('手动')}</p>
                             </div>
                             <div className="grid gap-1.5 text-right">
                               <p className="text-sm text-muted-foreground">
@@ -598,7 +627,6 @@ export default function History({ plan, records, onDeleteRecord, onEditRecord, o
           })
         ) : (
           <div className="empty-state text-muted-foreground">
-            <p className="label">{t('暂无记录')}</p>
             <h2 className="empty-state-title">{t('当前筛选条件下还没有记录')}</h2>
           </div>
         )}

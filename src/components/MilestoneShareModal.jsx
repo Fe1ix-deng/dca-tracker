@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Award, Check, Download, Eye, EyeOff, Moon, RotateCcw, Sparkles, SunMedium, X } from 'lucide-react'
+import { Award, Check, Download, Eye, EyeOff, RotateCcw, Sparkles, X } from 'lucide-react'
 import { useI18n } from '../i18n/index.jsx'
 import {
   exportReportCardPng,
@@ -8,6 +8,12 @@ import {
   REPORT_CARD_HEIGHT,
   REPORT_CARD_WIDTH,
 } from '../utils/reportCardCanvas'
+
+const CARD_STYLE_OPTIONS = [
+  { id: 'receipt', label: '回执票据' },
+  { id: 'poster-light', label: '工业海报 · 浅' },
+  { id: 'poster-dark', label: '工业海报 · 暗' },
+]
 
 export default function MilestoneShareModal({
   isOpen,
@@ -23,7 +29,7 @@ export default function MilestoneShareModal({
   const closeButtonRef = useRef(null)
   const [privacyMode, setPrivacyMode] = useState(true)
   const [showPlanName, setShowPlanName] = useState(true)
-  const [cardTheme, setCardTheme] = useState('dark')
+  const [cardTheme, setCardTheme] = useState('receipt')
   const [downloaded, setDownloaded] = useState(false)
   const [exportError, setExportError] = useState('')
 
@@ -108,11 +114,19 @@ export default function MilestoneShareModal({
       >
         <header className="milestone-modal-header">
           <div className="flex min-w-0 items-center gap-2.5">
-            <span className={isCompletion ? 'milestone-modal-icon milestone-modal-icon-done' : 'milestone-modal-icon'} aria-hidden="true">
+            <span
+              className={
+                isCompletion ? 'milestone-modal-icon milestone-modal-icon-done' : 'milestone-modal-icon'
+              }
+              aria-hidden="true"
+            >
               {isCompletion ? <Award size={18} /> : <Sparkles size={18} />}
             </span>
             <div className="min-w-0">
-              <h2 id="milestone-modal-title" className="truncate text-base font-semibold tracking-[-0.02em] text-white sm:text-lg">
+              <h2
+                id="milestone-modal-title"
+                className="truncate text-base font-semibold tracking-[-0.02em] text-white sm:text-lg"
+              >
                 {isEndedEarly
                   ? t('本轮定投计划已结项')
                   : isCompletion
@@ -122,9 +136,14 @@ export default function MilestoneShareModal({
               {isCompletion ? (
                 <p className="mt-0.5 text-xs text-muted-foreground">
                   {isEndedEarly
-                    ? (reportData.isOpenEnded
-                      ? t('已完成 {completed} 期纪律执行，计划已归档结项。', { completed: reportData.completedPeriods })
-                      : t('已完成 {completed} / {total} 期纪律执行，计划已提前结项。', { completed: reportData.completedPeriods, total: reportData.totalPeriods }))
+                    ? reportData.isOpenEnded
+                      ? t('已完成 {completed} 期纪律执行，计划已归档结项。', {
+                          completed: reportData.completedPeriods,
+                        })
+                      : t('已完成 {completed} / {total} 期纪律执行，计划已提前结项。', {
+                          completed: reportData.completedPeriods,
+                          total: reportData.totalPeriods,
+                        })
                     : t('你已坚持完成全部 {total} 期纪律执行。', { total: reportData.totalPeriods })}
                 </p>
               ) : null}
@@ -154,10 +173,14 @@ export default function MilestoneShareModal({
           </div>
 
           <div className="milestone-modal-controls">
-            <div className="subtle-panel p-3.5 space-y-3">
+            <div className="subtle-panel space-y-3 p-3.5">
               <div className="milestone-toggle-row">
                 <div className="flex min-w-0 items-center gap-2">
-                  {privacyMode ? <EyeOff size={15} className="shrink-0 text-accent" aria-hidden="true" /> : <Eye size={15} className="shrink-0 text-warning" aria-hidden="true" />}
+                  {privacyMode ? (
+                    <EyeOff size={15} className="shrink-0 text-accent" aria-hidden="true" />
+                  ) : (
+                    <Eye size={15} className="shrink-0 text-warning" aria-hidden="true" />
+                  )}
                   <span className="text-sm font-medium text-white">{t('隐私脱敏')}</span>
                 </div>
                 <button
@@ -174,11 +197,6 @@ export default function MilestoneShareModal({
                   <span className="milestone-switch-thumb" />
                 </button>
               </div>
-              <p className="text-xs leading-5 text-muted-foreground">
-                {privacyMode
-                  ? t('已隐藏投入本金、当前市值、盈亏金额与持仓股数。')
-                  : t('当前显示累计投入、当前市值与浮动盈亏金额。')}
-              </p>
 
               <div className="milestone-toggle-row milestone-toggle-divider pt-3">
                 <span className="text-sm font-medium text-white">{t('显示计划名称')}</span>
@@ -199,32 +217,26 @@ export default function MilestoneShareModal({
             </div>
 
             <div className="subtle-panel p-3.5">
-              <p className="mini-kicker">{t('卡片主题')}</p>
-              <div className="mt-2.5 grid grid-cols-2 gap-2" role="group" aria-label={t('卡片主题')}>
-                <button
-                  type="button"
-                  aria-pressed={cardTheme === 'dark'}
-                  onClick={() => {
-                    setCardTheme('dark')
-                    setDownloaded(false)
-                  }}
-                  className={cardTheme === 'dark' ? 'filter-chip filter-chip-active justify-center' : 'filter-chip justify-center'}
-                >
-                  <Moon size={14} aria-hidden="true" />
-                  <span>{t('深色金融')}</span>
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={cardTheme === 'light'}
-                  onClick={() => {
-                    setCardTheme('light')
-                    setDownloaded(false)
-                  }}
-                  className={cardTheme === 'light' ? 'filter-chip filter-chip-active justify-center' : 'filter-chip justify-center'}
-                >
-                  <SunMedium size={14} aria-hidden="true" />
-                  <span>{t('浅色极简')}</span>
-                </button>
+              <p className="mini-kicker">{t('卡片风格')}</p>
+              <div className="mt-2.5 grid grid-cols-1 gap-2" role="group" aria-label={t('卡片风格')}>
+                {CARD_STYLE_OPTIONS.map((option) => (
+                  <button
+                    key={option.id}
+                    type="button"
+                    aria-pressed={cardTheme === option.id}
+                    onClick={() => {
+                      setCardTheme(option.id)
+                      setDownloaded(false)
+                    }}
+                    className={
+                      cardTheme === option.id
+                        ? 'filter-chip filter-chip-active justify-center'
+                        : 'filter-chip justify-center'
+                    }
+                  >
+                    <span>{t(option.label)}</span>
+                  </button>
+                ))}
               </div>
             </div>
 
@@ -234,7 +246,11 @@ export default function MilestoneShareModal({
                 onClick={handleDownload}
                 className="control-button-primary w-full"
               >
-                {downloaded ? <Check size={16} aria-hidden="true" /> : <Download size={16} aria-hidden="true" />}
+                {downloaded ? (
+                  <Check size={16} aria-hidden="true" />
+                ) : (
+                  <Download size={16} aria-hidden="true" />
+                )}
                 {downloaded ? t('已下载高清 PNG') : t('下载高清 PNG')}
               </button>
 
@@ -250,7 +266,9 @@ export default function MilestoneShareModal({
               ) : null}
 
               {exportError ? (
-                <p role="alert" className="text-xs text-negative">{exportError}</p>
+                <p role="alert" className="text-xs text-negative">
+                  {exportError}
+                </p>
               ) : null}
             </div>
           </div>

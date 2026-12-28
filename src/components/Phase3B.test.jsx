@@ -135,9 +135,16 @@ describe('Phase 3B UI flows', () => {
     fireEvent.click(privacySwitch)
     expect(privacySwitch).toHaveAttribute('aria-checked', 'false')
 
-    const lightThemeBtn = screen.getByRole('button', { name: '浅色极简' })
-    fireEvent.click(lightThemeBtn)
-    expect(lightThemeBtn).toHaveAttribute('aria-pressed', 'true')
+    const receiptBtn = screen.getByRole('button', { name: '回执票据' })
+    expect(receiptBtn).toHaveAttribute('aria-pressed', 'true')
+
+    const posterLightBtn = screen.getByRole('button', { name: '工业海报 · 浅' })
+    fireEvent.click(posterLightBtn)
+    expect(posterLightBtn).toHaveAttribute('aria-pressed', 'true')
+
+    const posterDarkBtn = screen.getByRole('button', { name: '工业海报 · 暗' })
+    fireEvent.click(posterDarkBtn)
+    expect(posterDarkBtn).toHaveAttribute('aria-pressed', 'true')
   })
 
   it('renders DemoModeBanner and triggers exit callback', () => {

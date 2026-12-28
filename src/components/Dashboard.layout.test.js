@@ -14,7 +14,7 @@ describe('dashboard weight cells', () => {
     expect(dashboardSource).not.toContain('dashboard-allocation-footer')
     expect(dashboardSource).toContain('当前 / 目标')
     expect(dashboardSource).toContain('市值')
-    expect(dashboardSource).toContain('没有超过')
+    expect(dashboardSource).toContain('最大偏离')
     expect(dashboardSource).not.toContain('<span>行情 {quoteDisplayState.text}</span>')
   })
 
@@ -166,10 +166,8 @@ describe('dashboard metric rendering', () => {
     }))
 
     expect(markup).toContain('年化收益率 (XIRR)')
-    expect(markup).toContain('按实际现金流日期年化。')
     expect(markup).toContain('VA vs 等额 DCA 对照')
     expect(markup).toContain('VA 跑赢')
-    expect(markup).toContain('假设将累计投入按期等额买入同标的测算')
   })
 
   it('renders current holding shares for each ticker in the allocation table', () => {

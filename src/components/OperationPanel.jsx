@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { CalendarDays, CheckCircle2, Flag, LoaderCircle, RefreshCcw, RotateCcw, TriangleAlert } from 'lucide-react'
+import { CalendarDays, Flag, LoaderCircle, RefreshCcw, RotateCcw, TriangleAlert } from 'lucide-react'
 import { formatNumericInput, toNumberOrFallback } from '../utils/numericInput'
 import { getPeriodicAmount, getSuggestedShares as getDcaSuggestedShares } from '../utils/dcaCalc'
 import {
@@ -275,7 +275,6 @@ export default function OperationPanel({ plan, records, onSaveRecord, onNavigate
       <div className="card p-5">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0">
-            <p className="label">{t('本期操作')}</p>
             <h2 className="section-title">
               {isEndedEarly
                 ? (isOpenEnded
@@ -522,7 +521,7 @@ export default function OperationPanel({ plan, records, onSaveRecord, onNavigate
           <div className="min-w-0">
             <h3 className="section-title">{t('确认本期执行')}</h3>
           </div>
-          <span className={isReadyToConfirm ? 'badge-positive' : 'badge-neutral'} aria-live="polite">
+          <span className={isReadyToConfirm ? 'badge-neutral' : 'badge-warning'} aria-live="polite">
             {isReadyToConfirm ? t('可以保存') : t('请补充信息')}
           </span>
         </div>
@@ -576,11 +575,6 @@ export default function OperationPanel({ plan, records, onSaveRecord, onNavigate
           ) : !isWithinBudget ? (
             <p className="operation-commit-message operation-commit-message-warning">
               {t('本期实际投入不能超过剩余预算 {amount}。', { amount: formatMoney(remainingBudgetBefore, plan) })}
-            </p>
-          ) : isReadyToConfirm ? (
-            <p className="operation-commit-message operation-commit-message-ready">
-              <CheckCircle2 size={15} />
-              {t('所有价格已就绪，可以写入历史。')}
             </p>
           ) : null}
 

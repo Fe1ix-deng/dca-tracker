@@ -234,12 +234,12 @@ describe('planCompletion pure model', () => {
     expect(fixedReport.isCompleted).toBe(true)
 
     const zhFixed = getReportCardVisibleFields(fixedReport, { language: 'zh-CN' })
-    expect(zhFixed.badgeText).toBe('提前结项 · 第 2 / 12 期')
-    expect(zhFixed.progressText).toBe('提前结项 · 第 2 / 12 期')
+    expect(zhFixed.badgeText).toBe('提前结项 · 2 / 12 期')
+    expect(zhFixed.progressText).toBe('2 / 12 期')
 
     const enFixed = getReportCardVisibleFields(fixedReport, { language: 'en-US' })
     expect(enFixed.badgeText).toBe('ENDED EARLY · 2/12')
-    expect(enFixed.progressText).toBe('Ended early · 2 / 12')
+    expect(enFixed.progressText).toBe('2 / 12 periods')
 
     const openRecords = makeRecords(openEndedPlan.id, 3)
     const endedOpen = endPlanEarly(openEndedPlan, openRecords, { asOfDate: '2026-05-01' }).plan
@@ -253,8 +253,8 @@ describe('planCompletion pure model', () => {
       asOfDate: '2026-05-01',
     })
     const zhOpen = getReportCardVisibleFields(openReport, { language: 'zh-CN' })
-    expect(zhOpen.badgeText).toBe('阶段结项 · 累计 3 期')
+    expect(zhOpen.badgeText).toBe('阶段结项 · 3 期')
     const enOpen = getReportCardVisibleFields(openReport, { language: 'en-US' })
-    expect(enOpen.badgeText).toBe('PLAN ARCHIVED · 3P')
+    expect(enOpen.badgeText).toBe('ARCHIVED · 3P')
   })
 })

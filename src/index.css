@@ -523,31 +523,23 @@ input[type='range']:focus-visible {
     @apply relative space-y-4;
   }
 
-  .timeline-list::before {
-    content: '';
-    position: absolute;
-    bottom: 0.75rem;
-    left: 1rem;
-    top: 0.75rem;
-    width: 1px;
-    background: rgb(var(--color-line-rgb) / 0.08);
-  }
-
   .timeline-card {
-    @apply section-card relative ml-8;
+    @apply section-card relative;
   }
 
-  .timeline-card::before {
-    content: '';
-    position: absolute;
-    background: rgb(var(--color-accent-rgb));
-    border: 3px solid rgb(var(--color-panel-rgb));
-    border-radius: 999px;
-    box-shadow: 0 0 0 1px rgb(var(--color-accent-rgb) / 0.28);
-    height: 0.75rem;
-    left: -2.35rem;
-    top: 1.45rem;
-    width: 0.75rem;
+  .timeline-card-editing {
+    border-color: rgb(var(--color-accent-rgb) / 0.48);
+    box-shadow: 0 0 0 1px rgb(var(--color-accent-rgb) / 0.22);
+  }
+
+  .timeline-card-header {
+    border-radius: 0.45rem;
+    outline: none;
+    transition: opacity 150ms ease;
+  }
+
+  .timeline-card-header:focus-visible {
+    box-shadow: 0 0 0 2px rgb(var(--color-accent-rgb) / 0.55);
   }
 
   .settings-section {
@@ -556,6 +548,78 @@ input[type='range']:focus-visible {
 
   .settings-section-header {
     @apply flex flex-wrap items-start justify-between gap-3;
+  }
+
+  .settings-help-header {
+    position: relative;
+  }
+
+  .settings-help-wrap {
+    display: inline-flex;
+    position: relative;
+  }
+
+  .settings-help-trigger {
+    align-items: center;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 9999px;
+    color: rgb(var(--color-muted-foreground-rgb));
+    cursor: help;
+    display: inline-flex;
+    height: 1.75rem;
+    justify-content: center;
+    transition: color 140ms ease, background-color 140ms ease, border-color 140ms ease;
+    width: 1.75rem;
+  }
+
+  .settings-help-trigger:hover,
+  .settings-help-trigger:focus-visible {
+    background: rgb(var(--color-line-rgb) / 0.08);
+    border-color: rgb(var(--color-line-rgb) / 0.16);
+    color: rgb(var(--color-text-rgb));
+    outline: none;
+  }
+
+  .settings-help-tooltip {
+    background: rgb(var(--color-elevated-rgb));
+    border: 1px solid rgb(var(--color-line-rgb) / 0.18);
+    border-radius: 0.5rem;
+    bottom: calc(100% + 0.45rem);
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.28);
+    color: rgb(var(--color-text-rgb));
+    font-size: 0.75rem;
+    font-weight: 400;
+    line-height: 1.45;
+    opacity: 0;
+    padding: 0.55rem 0.7rem;
+    pointer-events: none;
+    position: absolute;
+    right: 0;
+    transform: translateY(3px);
+    transition: opacity 140ms ease, transform 140ms ease;
+    width: min(17rem, calc(100vw - 3rem));
+    z-index: 30;
+  }
+
+  .settings-help-wrap:hover .settings-help-tooltip,
+  .settings-help-wrap:focus-within .settings-help-tooltip,
+  .settings-help-wrap-open .settings-help-tooltip {
+    opacity: 1;
+    pointer-events: auto;
+    transform: translateY(0);
+  }
+
+  @media (max-width: 640px) {
+    .settings-help-wrap {
+      position: static;
+    }
+
+    .settings-help-tooltip {
+      left: 0;
+      right: 0;
+      width: auto;
+    }
   }
 
   .settings-weight-status {
@@ -1079,7 +1143,7 @@ input[type='range']:focus-visible {
     font-weight: 600;
     gap: 0.4rem;
     justify-content: center;
-    min-width: 0;
+    min-width: 7.75rem;
     padding: 0.5rem 0.78rem;
     white-space: nowrap;
     transition:
@@ -1537,8 +1601,12 @@ input[type='range']:focus-visible {
   }
 
   .release-notice-history-entry {
-    border-left: 2px solid rgb(var(--color-line-rgb) / 0.6);
-    padding-left: 0.65rem;
+    padding-top: 0.15rem;
+  }
+
+  .release-notice-history-entry + .release-notice-history-entry {
+    border-top: 1px solid rgb(var(--color-line-rgb) / 0.12);
+    padding-top: 0.65rem;
   }
 
   .release-notice-history-meta {
@@ -1911,13 +1979,13 @@ input[type='range']:focus-visible {
   }
 
   .milestone-canvas-preview {
-    border-radius: 0.75rem;
+    aspect-ratio: 3 / 4;
+    border-radius: 0.35rem;
     box-shadow: 0 18px 40px rgba(0, 0, 0, 0.28);
     display: block;
     height: auto;
-    max-height: 28rem;
     max-width: 100%;
-    width: auto;
+    width: min(100%, 21rem);
   }
 
   .milestone-modal-controls {
@@ -2352,18 +2420,6 @@ input[type='range']:focus-visible {
     .surface-table-row {
       min-width: 38rem;
     }
-
-    .timeline-list::before {
-      left: 0.45rem;
-    }
-
-    .timeline-card {
-      margin-left: 1.25rem;
-    }
-
-    .timeline-card::before {
-      left: -1.15rem;
-    }
   }
 
   @media (max-width: 900px) {
@@ -2507,7 +2563,7 @@ input[type='range']:focus-visible {
     }
 
     .milestone-canvas-preview {
-      max-height: 19rem;
+      width: min(100%, 14.25rem);
     }
 
     .release-modal-backdrop {

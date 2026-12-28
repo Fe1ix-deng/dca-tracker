@@ -5,7 +5,6 @@ import { useMarketSnapshot } from '../hooks/useMarketSnapshot'
 import { getLocalDate } from '../utils/executionDate'
 import { useLocalDate } from '../hooks/useLocalDate'
 import { canonicalTicker } from '../utils/planConstraints'
-import PriceProvenance from './PriceProvenance'
 import { getQuoteDisplayState } from '../utils/marketSnapshot'
 import { formatScheduleDate, getContributionState } from '../utils/contributionSchedule'
 import { getPlanCompletionState } from '../utils/planCompletion'
@@ -45,10 +44,6 @@ function formatPercent(value) {
   return `${numeric >= 0 ? '+' : ''}${numeric.toFixed(2)}%`
 }
 
-function getProfitLabel(value) {
-  return (Number(value) || 0) >= 0 ? '盈利' : '亏损'
-}
-
 function getProgressToneClass(ratio) {
   if (ratio < 0.55) return 'bg-accent'
   if (ratio < 0.85) return 'bg-warning'
@@ -57,8 +52,7 @@ function getProgressToneClass(ratio) {
 
 function getGapToneClass(value) {
   if (value === null || value === undefined) return 'allocation-gap-neutral'
-  if (value >= 0.75) return 'allocation-gap-accent'
-  if (value <= -0.75) return 'allocation-gap-warning'
+  if (Math.abs(value) >= 5) return 'allocation-gap-warning'
   return 'allocation-gap-neutral'
 }
 
@@ -78,7 +72,7 @@ function getXirrDisplay(xirrResult, t) {
   if (xirrResult.status === 'ok') {
     return {
       value: formatPercent(xirrResult.annualizedPct),
-      detail: t('按实际现金流日期年化。'),
+      detail: null,
       tone: xirrResult.rate >= 0 ? 'text-positive' : 'text-negative',
     }
   }
@@ -132,7 +126,6 @@ export default function Dashboard({
     return (
       <section className="section-shell">
         <div className="empty-state text-textSoft">
-          <p className="label">{t('总览')}</p>
           <h2 className="empty-state-title">{t('还没有计划')}</h2>
           <p className="body-copy mx-auto mt-3 max-w-xl">{t('先去设置页创建你的第一份定投计划，总览页会在这里呈现资产表现和预算状态。')}</p>
           <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
@@ -162,7 +155,6 @@ export default function Dashboard({
     return (
       <section className="section-shell">
         <div className="empty-state">
-          <p className="label">{t('总览')}</p>
           <h2 className="empty-state-title">{t('还没有操作记录')}</h2>
           <p className="body-copy mx-auto mt-3 max-w-2xl">
             {t('创建好计划后，前往“本期操作”录入第一期价格与买入股数，总览页会在这里呈现趋势、仓位和预算检查。')}
@@ -260,21 +252,23 @@ export default function Dashboard({
     (largest, asset) => Math.max(largest, Math.abs(asset.weightGap)),
     0,
   )
-  const allocationHealthText = !valuationComplete ? t('价格或持仓口径不完整，暂不判断仓位偏离。') : largestWeightGap > 5
-    ? t('最大偏离 {gap}%，建议复核。', { gap: largestWeightGap.toFixed(2) })
-    : t('没有超过 ±5% 的显著偏离。')
+  const allocationHealthText = !valuationComplete
+    ? t('价格或持仓口径不完整，暂不判断仓位偏离。')
+    : largestWeightGap > 5
+      ? t('最大偏离 {gap}%，建议复核。', { gap: largestWeightGap.toFixed(2) })
+      : null
 
   const metrics = [
     {
       label: t('当前总市值'),
       value: valuationComplete ? formatMoney(marketValue, plan) : '--',
-      detail: valuationComplete ? t('参考估值，非实时。') : t('估值不完整：{count} 个持仓资产缺少可靠价格或持仓口径。',{count:portfolio.missingCount}),
+      detail: valuationComplete ? null : t('估值不完整：{count} 个持仓资产缺少可靠价格或持仓口径。',{count:portfolio.missingCount}),
       tone: 'text-white',
     },
     {
       label: t('浮动盈亏'),
       value: hasKnownCost && valuationComplete ? formatSignedMoney(floatingProfit, plan) : '--',
-      detail: !valuationComplete ? t('估值不完整，暂不显示盈亏。') : hasKnownCost ? `${t(getProfitLabel(floatingProfit))} ${formatPercent(floatingProfitPct)}。` : t('请补充已有持仓成本。'),
+      detail: !valuationComplete ? t('估值不完整，暂不显示盈亏。') : hasKnownCost ? formatPercent(floatingProfitPct) : t('请补充已有持仓成本。'),
       tone: hasKnownCost ? floatingProfit >= 0 ? 'text-positive' : 'text-negative' : 'text-muted-foreground',
     },
     {
@@ -344,9 +338,8 @@ export default function Dashboard({
           <div className="dashboard-overview-main">
             <div className="dashboard-overview-heading">
               <div className="min-w-0">
-                <p className="label">{t('总览')}</p>
-                <h2 className="mt-3 text-[1.55rem] font-semibold tracking-[-0.035em] text-white">{plan.name || t('当前计划')}</h2>
-                <p className="body-copy mt-2">{strategyLabel} · {frequencyLabel}</p>
+                <h2 className="text-[1.55rem] font-semibold tracking-[-0.035em] text-white">{plan.name || t('当前计划')}</h2>
+                <p className="body-copy mt-1.5">{strategyLabel} · {frequencyLabel}</p>
               </div>
               <button
                 type="button"
@@ -371,7 +364,6 @@ export default function Dashboard({
               ))}
             </div>
             {portfolio.mixed?<p className="mt-3 text-sm text-warning">{t('使用混合来源或不同时间的价格。')}</p>:null}
-            {!valuationComplete?<p className="mt-2 text-sm text-muted-foreground">{t('参考估值，非实时。')}</p>:null}
           </div>
 
           <aside className="dashboard-action-summary subtle-panel p-4">
@@ -433,7 +425,6 @@ export default function Dashboard({
             <div className="flex items-end justify-between gap-4">
               <div>
                 <p className="data-value text-2xl">{isOpenEnded ? `${completedPeriods} ${t('期')}` : `${completedPeriods} / ${totalPeriods} ${t('期')}`}</p>
-                <p className="mt-1 text-xs text-muted-foreground">{t('已完成期数')}</p>
               </div>
               {!isOpenEnded ? (
                 <div className="text-right">
@@ -469,7 +460,7 @@ export default function Dashboard({
             <h3 className="text-[1.05rem] font-semibold tracking-[-0.02em] text-white">{t('仓位诊断')}</h3>
           </div>
           <div className="flex items-center gap-2 text-xs text-muted-foreground">
-            <span className={quoteDisplayState.tone === 'fresh' ? 'text-positive' : quoteDisplayState.tone === 'stale' ? 'text-warning' : 'text-muted-foreground'}>
+            <span className={`tabular-nums ${quoteDisplayState.tone === 'fresh' ? 'text-positive' : quoteDisplayState.tone === 'stale' ? 'text-warning' : 'text-muted-foreground'}`}>
               {t(quoteDisplayState.text,{success:requestSummary.succeeded,total:requestSummary.total})}
             </span>
             <button
@@ -500,7 +491,6 @@ export default function Dashboard({
                   <span className="mt-0.5 block text-xs font-normal text-muted-foreground">
                     {t('价格')} {asset.price > 0 ? formatPrice(asset.price, plan) : '--'}
                   </span>
-                  <PriceProvenance snapshot={snapshots[canonicalTicker(asset.name)]} holding={holdings[canonicalTicker(asset.name)]} compact />
                 </div>
                 <div className="allocation-cell-shares">
                   <span className="allocation-mobile-label">{t('持仓股数')}</span>
@@ -523,9 +513,11 @@ export default function Dashboard({
               </div>
             ))}
           </div>
-          <div className="dashboard-allocation-table-footer">
-            <span>{allocationHealthText}</span>
-          </div>
+          {allocationHealthText ? (
+            <div className="dashboard-allocation-table-footer">
+              <span>{allocationHealthText}</span>
+            </div>
+          ) : null}
         </div>
         </article>
       <FaqSummary onNavigate={onNavigate} />

@@ -32,7 +32,7 @@ it('late callback after unmount cannot navigate',async()=>{
  let finish;const u=userEvent.setup(),navigate=vi.fn();const view=render(<Settings plan={healthyPlan} onSavePlan={()=>new Promise(resolve=>{finish=resolve})} onNavigate={navigate}/>);await u.click(saveButton());view.unmount();await act(async()=>finish({ok:true}));expect(navigate).not.toHaveBeenCalled()
 })
 it.each([{records:[healthyRecord]},{records:[]}])('linked ticker and deletion are blocked with nearby reason',async ({records})=>{
- const plan=records.length?healthyPlan:{...healthyPlan,splitEvents:[futureSplit]};render(<Settings plan={plan} records={records}/>);expect(screen.getByRole('textbox',{name:'资产代码 1'})).toBeDisabled();expect(screen.getByRole('button',{name:'删除 SPY'})).toBeDisabled();expect(screen.getByText(/此资产已有关联历史记录或拆合股事件/)).toBeVisible()
+ const plan=records.length?healthyPlan:{...healthyPlan,splitEvents:[futureSplit]};render(<Settings plan={plan} records={records}/>);expect(screen.getByRole('textbox',{name:'资产代码 1'})).toBeDisabled();expect(screen.getByRole('button',{name:'删除 SPY'})).toBeDisabled()
 })
 it('unlinked ticker is editable and duplicate loaded rows remain separate in repair state',async()=>{
  const u=userEvent.setup();const view=render(<Settings plan={healthyPlan}/>);const ticker=screen.getByRole('textbox',{name:'资产代码 1'});await u.clear(ticker);await u.type(ticker,'QQQ');expect(ticker).toHaveValue('QQQ');view.rerender(<Settings plan={{...healthyPlan,assets:[...healthyPlan.assets,...healthyPlan.assets]}}/>);expect(screen.getAllByRole('textbox',{name:/资产代码/})).toHaveLength(2);await u.click(saveButton());expect(screen.getByLabelText('保存错误摘要')).toHaveTextContent('修复')

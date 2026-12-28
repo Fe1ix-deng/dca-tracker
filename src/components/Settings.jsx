@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ChevronDown, ChevronUp, Plus, Save, Sparkles, Trash2 } from 'lucide-react'
+import { ChevronDown, ChevronUp, HelpCircle, Plus, Save, Sparkles, Trash2 } from 'lucide-react'
 import { estimateTargetYield } from '../utils/yieldEstimator'
 import { normalizeDate, normalizeSplitEvents, parseSplitRatio } from '../utils/stockSplits'
 import { formatMoney, getCurrency } from '../utils/money'
@@ -26,12 +26,10 @@ const budgetModeOptions = [
   {
     value: 'fixed',
     label: '固定预算',
-    description: '固定总额，分期投入',
   },
   {
     value: 'open-ended',
     label: '无限定投',
-    description: '持续投入，不设终点',
   },
 ]
 
@@ -163,6 +161,7 @@ export default function Settings({ plan, plans = [], records = [], assetIntegrit
   const [assetDraft, setAssetDraft] = useState(createAssetDraft())
   const [splitEventDraft, setSplitEventDraft] = useState(createSplitEventDraft())
   const [estimatedRange, setEstimatedRange] = useState(null)
+  const [showTargetReturnHelp, setShowTargetReturnHelp] = useState(false)
 
   useEffect(() => {
     const nextId = plan?.id || null
@@ -223,6 +222,18 @@ export default function Settings({ plan, plans = [], records = [], assetIntegrit
   const integrity = assetIntegrity || inspectAssetIntegrity({ plans: plan ? [plan] : [], records }).byPlanId[plan?.id]
   const validation = validatePlanDraft(form, { existingPlanIds: plans.map(p => p.id), editingPlanId, planRecordCount: records.filter(r => r.planId === editingPlanId).length, assetIntegrity: editingPlanId ? integrity : null })
   const errors = hasSubmitted ? [...validation.errors, ...validateAssetIdentityChange(original, form, records), ...serverErrors] : []
+  const reserveRawNum = draftNumber(form.reserveRatio)
+  const showReserveDecimalFallback =
+    !Number.isFinite(reserveRawNum) ||
+    reserveRawNum < 0 ||
+    reserveRawNum > MAX_RESERVE_RATIO ||
+    errors.some((error) => error.field === 'reserveRatio')
+  const targetReturnRawNum = draftNumber(form.targetAnnualReturn)
+  const showTargetReturnDecimalFallback =
+    !Number.isFinite(targetReturnRawNum) ||
+    targetReturnRawNum < 0 ||
+    targetReturnRawNum > 0.5 ||
+    errors.some((error) => error.field === 'targetAnnualReturn')
   const isProtected = asset => (editingPlanId && integrity?.protectedTickers?.has(canonicalTicker(asset.ticker))) || (form.splitEvents || []).some(event => canonicalTicker(event.ticker) === canonicalTicker(asset.ticker)) || Boolean(editingPlanId && integrity?.needsRepair)
   const focusField = useCallback(field => {
     const target = [...(rootRef.current?.querySelectorAll('[data-field]') || [])].find(node => node.dataset.field === field)
@@ -482,7 +493,6 @@ export default function Settings({ plan, plans = [], records = [], assetIntegrit
                     className="sr-only"
                   />
                   <div className="text-sm font-medium text-white">{t(option.label)}</div>
-                  <p className="mt-2 text-xs leading-6 text-muted-foreground">{t(option.description)}</p>
                 </label>
               ))}
             </div>
@@ -533,7 +543,6 @@ export default function Settings({ plan, plans = [], records = [], assetIntegrit
                 <div className="surface-stat">
                   <p className="mini-kicker">{t('当前目标')}</p>
                   <p className="mt-3 data-value text-xl">{formatMoney(form.periodicTarget, form)}</p>
-                  <p className="mt-2 text-xs text-muted-foreground">{t('仅用于建议，不做硬性限制')}</p>
                   {draftNumber(form.periodicTarget) === 0 ? <p className="mt-2 text-xs text-muted-foreground">{t('本期目标投入为 0，可自行决定实际投入。')}</p> : null}
                 </div>
               </div>
@@ -576,13 +585,26 @@ export default function Settings({ plan, plans = [], records = [], assetIntegrit
                   min="0"
                   max="0.3"
                   step="0.01"
+                  data-field={showReserveDecimalFallback ? undefined : 'reserveRatio'}
                   value={reserveRatioValue}
                   aria-label={t('保留现金比例')}
                   aria-valuetext={`${Math.round(reserveRatioValue * 100)}%`}
                   onChange={(event) => updateField('reserveRatio', Number(event.target.value))}
                   className="mt-4 w-full accent-accent"
                 />
-                <label className="mt-3 block text-sm">{t('保留现金比例（小数）')}<input type="text" inputMode="decimal" {...fieldProps('reserveRatio')} value={String(form.reserveRatio)} onChange={event => updateField('reserveRatio', event.target.value)} className="surface-input financial-input mt-2" /></label>
+                {showReserveDecimalFallback ? (
+                  <label className="mt-3 block text-sm">
+                    {t('保留现金比例（小数）')}
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      {...fieldProps('reserveRatio')}
+                      value={String(form.reserveRatio)}
+                      onChange={event => updateField('reserveRatio', event.target.value)}
+                      className="surface-input financial-input mt-2"
+                    />
+                  </label>
+                ) : null}
                 {nearbyError('reserveRatio')}
                 <div className="mt-4 grid gap-3 md:grid-cols-2">
                   <div className="surface-stat">
@@ -619,19 +641,40 @@ export default function Settings({ plan, plans = [], records = [], assetIntegrit
 
             {form.strategy === 'VA' ? (
               <div className="settings-section">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <label htmlFor="target-return-range" className="mini-kicker">{t('目标年化收益率')}</label>
-                    <p className="mt-2 text-sm text-muted-foreground">{t('仅作为 VA 目标路径参数，不是收益预测、投资建议或收益承诺。')}</p>
+                <div className="settings-help-header flex flex-wrap items-center justify-between gap-3">
+                  <label htmlFor="target-return-range" className="mini-kicker">{t('目标年化收益率')}</label>
+                  <div className="flex items-center gap-1.5">
+                    <span
+                      className={showTargetReturnHelp ? 'settings-help-wrap settings-help-wrap-open' : 'settings-help-wrap'}
+                      onBlur={(event) => {
+                        if (!event.currentTarget.contains(event.relatedTarget)) {
+                          setShowTargetReturnHelp(false)
+                        }
+                      }}
+                    >
+                      <button
+                        type="button"
+                        className="settings-help-trigger"
+                        aria-label={t('目标年化收益率说明')}
+                        aria-expanded={showTargetReturnHelp}
+                        aria-describedby="target-return-help-tooltip"
+                        onClick={() => setShowTargetReturnHelp((open) => !open)}
+                      >
+                        <HelpCircle size={14} aria-hidden="true" />
+                      </button>
+                      <span id="target-return-help-tooltip" role="tooltip" className="settings-help-tooltip">
+                        {t('仅作为 VA 目标路径参数，不是收益预测、投资建议或收益承诺。')}
+                      </span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleEstimateYield}
+                      className="control-button"
+                    >
+                      <Sparkles size={14} />
+                      {t('自动测算')}
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    onClick={handleEstimateYield}
-                    className="control-button"
-                  >
-                    <Sparkles size={14} />
-                    {t('自动测算')}
-                  </button>
                 </div>
 
                 <div className="mt-4 subtle-row">
@@ -645,24 +688,33 @@ export default function Settings({ plan, plans = [], records = [], assetIntegrit
                   min="0"
                   max="0.5"
                   step="0.01"
-                  {...parameterProps('targetAnnualReturn')} value={Math.min(0.5, Math.max(0, Number(form.targetAnnualReturn) || 0))}
+                  {...parameterProps('targetAnnualReturn')}
+                  data-field={showTargetReturnDecimalFallback ? undefined : 'targetAnnualReturn'}
+                  value={Math.min(0.5, Math.max(0, Number(form.targetAnnualReturn) || 0))}
                   aria-label={t('目标年化收益率')}
                   aria-valuetext={formatPercent(form.targetAnnualReturn)}
                   onChange={(event) => updateField('targetAnnualReturn', Number(event.target.value))}
                   className="mt-4 w-full accent-accent"
                 />
-                <label className="mt-3 block text-sm">{t('目标年化收益率（小数）')}<input type="text" inputMode="decimal" {...fieldProps('targetAnnualReturn')} value={String(form.targetAnnualReturn)} onChange={event => updateField('targetAnnualReturn', event.target.value)} className="surface-input financial-input mt-2" /></label>
+                {showTargetReturnDecimalFallback ? (
+                  <label className="mt-3 block text-sm">
+                    {t('目标年化收益率（小数）')}
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      {...fieldProps('targetAnnualReturn')}
+                      value={String(form.targetAnnualReturn)}
+                      onChange={event => updateField('targetAnnualReturn', event.target.value)}
+                      className="surface-input financial-input mt-2"
+                    />
+                  </label>
+                ) : null}
                 {nearbyError('targetAnnualReturn')}
 
                 {estimatedRange ? (
-                  <div className="mt-4 subtle-panel p-4 text-xs leading-6 text-muted-foreground">
-                    <p>
-                      {t('建议范围')} <span className="data-subtle">{formatPercent(estimatedRange.minYield)}</span> ~ <span className="data-subtle">{formatPercent(estimatedRange.maxYield)}</span>，{t('可根据风险偏好微调。')}
-                    </p>
-                    <p className="mt-2">
-                      {t('数据基于各标的历史表现估算，不代表未来收益，TSLA / IBIT 等高波动标的仅作参考。')}
-                    </p>
-                  </div>
+                  <p className="mt-3 text-xs text-muted-foreground">
+                    {t('参考范围')} <span className="data-subtle">{formatPercent(estimatedRange.minYield)}</span> ~ <span className="data-subtle">{formatPercent(estimatedRange.maxYield)}</span>
+                  </p>
                 ) : null}
               </div>
             ) : null}
@@ -672,7 +724,6 @@ export default function Settings({ plan, plans = [], records = [], assetIntegrit
             <div className="settings-section-header">
               <div>
                 <p className="mini-kicker">{t('资产配置')}</p>
-                <p className="mt-2 text-sm text-muted-foreground">{t('权重合计须为 100%')}</p>
               </div>
               <button
                 type="button"
@@ -788,7 +839,6 @@ export default function Settings({ plan, plans = [], records = [], assetIntegrit
                       </button>
                     </div>
 
-                    {isProtected(asset) ? <p className="mt-3 text-sm text-muted-foreground">{t('此资产已有关联历史记录或拆合股事件，本阶段不能更改代码或删除，以免历史失去对应资产。')}</p> : null}
                     <div className="mt-4 grid gap-4 sm:grid-cols-2">
                       <div className="sm:col-span-2">
                         <div className="flex items-center justify-between gap-4">
@@ -848,7 +898,7 @@ export default function Settings({ plan, plans = [], records = [], assetIntegrit
               <span>{t('当前总权重：')}</span>
               <span className="data-value">{Number((totalWeight * 100).toFixed(6))}%</span>
               {nearbyError('weights')}
-              <span>{!isWeightValid ? t('，请调整到 100% 后才能保存。') : t('，可以保存当前计划。')}</span>
+              {!isWeightValid ? <span>{t('，请调整到 100% 后才能保存。')}</span> : null}
             </div>
           </div>
 
@@ -863,7 +913,6 @@ export default function Settings({ plan, plans = [], records = [], assetIntegrit
               >
                 <div>
                 <p className="mini-kicker">{t('拆股与合股')}</p>
-                <p className="mt-2 text-sm text-muted-foreground">{t('按生效日记录比例，历史股数和价格会自动换算；小数股会保留。')}</p>
                 </div>
                 {showSplitEvents ? <ChevronUp size={18} className="mt-0.5 shrink-0 text-muted-foreground" aria-hidden="true" /> : <ChevronDown size={18} className="mt-0.5 shrink-0 text-muted-foreground" aria-hidden="true" />}
               </button>
