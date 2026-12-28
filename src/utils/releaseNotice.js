@@ -3,40 +3,39 @@ import { saveLastReadReleaseVersion } from './storage'
 export const RELEASE_READ_EVENT = 'dca-tracker:release-read'
 
 export const CURRENT_RELEASE = {
-  version: '2.8.0',
-  date: '2026-12-27',
-  title: '全新收益分析、战报分享与日历提醒上线',
+  version: '2.8.1',
+  date: '2026-12-28',
+  autoOpenModal: false,
+  title: '提前结项、全新三套战报卡片与界面精简',
   highlights: [
     {
-      id: 'xirr',
-      title: 'XIRR 真实年化收益率',
-      summary: '按每期真实投入日期与现金流计算年化，满 30 天且至少 2 期后显示，避免短期失真。',
+      id: 'early-completion',
+      title: '提前结束定投 & 一键恢复',
+      summary: '支持对未满期或无限定投计划手动结项归档（保留全部持仓与历史记录），随时可一键恢复。',
     },
     {
-      id: 'va-benchmark',
-      title: 'VA vs 同期等额 DCA 对照',
-      summary: 'VA 计划自动测算同期等额 DCA 基准，直观量化策略跑赢幅度与成本优势。',
-    },
-    {
-      id: 'report-card',
-      title: '定投战报卡片与完成仪式',
-      summary: '随时生成并下载高清 PNG 战报卡（默认隐私脱敏隐藏本金与股数）；计划完成后支持一键沿用标的开启新一轮。',
-    },
-    {
-      id: 'calendar-mobile',
-      title: '日历提醒（.ics）与双端体验升级',
-      summary: '一键导出定投周期到系统日历防忘买；重构移动端顶栏与总览适配，行情直连 Cloudflare 更稳定。',
+      id: 'report-card-declutter',
+      title: '全新 3 套战报卡片 & 界面精简',
+      summary: '推出「回执票据」「工业海报 · 浅/暗」三套去模板化战报风格；精简多余副标题与重复输入项，历史记录支持整行点击展开。',
     },
   ],
   items: [
-    'XIRR 真实年化收益率：按每期真实投入日期与现金流计算年化，满 30 天且至少 2 期后显示，避免短期失真。',
-    'VA vs 同期等额 DCA 对照：VA 计划自动测算同期等额 DCA 基准，直观量化策略跑赢幅度与成本优势。',
-    '定投战报卡片与完成仪式：随时生成并下载高清 PNG 战报卡（默认隐私脱敏隐藏本金与股数）；计划完成后支持一键沿用标的开启新一轮。',
-    '日历提醒（.ics）与双端体验升级：一键导出定投周期到系统日历防忘买；重构移动端顶栏与总览适配，行情直连 Cloudflare 更稳定。',
+    '提前结束定投 & 一键恢复：支持对未满期或无限定投计划手动结项归档（保留全部持仓与历史记录），随时可一键恢复。',
+    '全新 3 套战报卡片 & 界面精简：推出「回执票据」「工业海报 · 浅/暗」三套去模板化战报风格；精简多余副标题与重复输入项，历史记录支持整行点击展开。',
   ],
 }
 
 export const RELEASE_HISTORY = [
+  {
+    version: '2.8.0',
+    date: '2026-12-27',
+    items: [
+      'XIRR 真实年化收益率：按每期真实投入日期与现金流计算年化，满 30 天且至少 2 期后显示，避免短期失真。',
+      'VA vs 同期等额 DCA 对照：VA 计划自动测算同期等额 DCA 基准，直观量化策略跑赢幅度与成本优势。',
+      '定投战报卡片与完成仪式：随时生成并下载高清 PNG 战报卡（默认隐私脱敏隐藏本金与股数）；计划完成后支持一键沿用标的开启新一轮。',
+      '日历提醒（.ics）与双端体验升级：一键导出定投周期到系统日历防忘买；重构移动端顶栏与总览适配，行情直连 Cloudflare 更稳定。',
+    ],
+  },
   {
     version: '2.7.1',
     date: '2026-10-28',
@@ -113,10 +112,12 @@ export function shouldAutoOpenReleaseModal({
   hadRealUserDataAtInit = false,
   lastReadVersion = null,
   currentVersion = CURRENT_RELEASE.version,
+  autoOpenModal = CURRENT_RELEASE.autoOpenModal !== false,
   hasIntegrityIssue = false,
   hasStorageError = false,
   hasBlockingModal = false,
 } = {}) {
+  if (!autoOpenModal) return false
   if (!hadRealUserDataAtInit) return false
   if (hasIntegrityIssue || hasStorageError || hasBlockingModal) return false
   return shouldShowReleaseNotice(lastReadVersion, currentVersion)

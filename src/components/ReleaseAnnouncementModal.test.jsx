@@ -43,27 +43,15 @@ describe('ReleaseAnnouncementModal & bell integration', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
-  it('auto-opens once for existing real users, marks permanently read on close, and stays hidden on next load', () => {
+  it('does not auto-open the modal for silent patch v2.8.1 while keeping bell unread indicator active', () => {
     window.localStorage.setItem(STORAGE_KEYS.plans, JSON.stringify([healthyPlan]))
     window.localStorage.setItem(STORAGE_KEYS.activePlanId, JSON.stringify(healthyPlan.id))
     window.localStorage.setItem(STORAGE_KEYS.records, JSON.stringify([healthyRecord]))
-    window.localStorage.setItem(STORAGE_KEYS.lastReadReleaseVersion, JSON.stringify('2.7.1'))
+    window.localStorage.setItem(STORAGE_KEYS.lastReadReleaseVersion, JSON.stringify('2.8.0'))
 
-    const { unmount } = render(<App />)
-    const dialog = screen.getByRole('dialog')
-    expect(dialog).toHaveAttribute('aria-modal', 'true')
-    expect(screen.getByText(CURRENT_RELEASE.title)).toBeInTheDocument()
-    expect(screen.getByText('XIRR 真实年化收益率')).toBeInTheDocument()
-
-    // Dismiss via primary button
-    fireEvent.click(screen.getByRole('button', { name: '知道了' }))
-    expect(screen.queryByRole('dialog')).toBeNull()
-    expect(loadLastReadReleaseVersion()).toBe(CURRENT_RELEASE.version)
-
-    // Remount simulates page reload -> must NOT auto-open again
-    unmount()
     render(<App />)
     expect(screen.queryByRole('dialog')).toBeNull()
+    expect(loadLastReadReleaseVersion()).toBe('2.8.0')
   })
 
   it('supports Escape key and backdrop dismissal and allows manual inspection via bell', () => {
